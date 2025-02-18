@@ -1,6 +1,5 @@
 import sys
 import datetime
-import Classifier as classifier
 
 running_as_module = True;
 
@@ -39,19 +38,24 @@ def output(message: str):
     
 def captureTimestamp() -> str:
     now = datetime.datetime.now()
-    formatted_date = now.strftime("%Y-%m %H:%M:%S")
-    return formatted_date
+    formatted_date = now.strftime("%H:%M:%S")
+    return formatted_date    
     
 def decode(message: str):
-    """Function to classify 
+    """Function to decode an input from another process into a specific requested functionality
 
     Args:
         message (str): Input line that was received from java
     """
+    import Classifier as classifier
+    
     if message.startswith("/classify"):
+        import Timer as timer
         content = message[len("/classify "):]
+        timer.start_timer()
         result = classifier.classify(content)
-        print("/result " + result);
+        timer.end_timer()
+        print("/result " + str(result));
         sys.stdout.flush()
         return
     if message.startswith("/ping"):
