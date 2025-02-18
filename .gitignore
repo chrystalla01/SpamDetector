@@ -1,0 +1,5 @@
+.vscode
+target
+*.pyc
+*.class
+*.log
