@@ -19,6 +19,4 @@ def classify(email: str) -> bool:
     return False
     
 if __name__ == '__main__':
-    start_timer()
     info("Running classifier as standalone application")
-    end_timer()
