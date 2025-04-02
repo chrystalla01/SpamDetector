@@ -12,6 +12,7 @@ dependencies:
   - keras # neural networks and deep learning
   - pandas
   - matplotlib
+  - pickle
   - pip
   - pip:
       - deslib==0.3.7 # DES library
