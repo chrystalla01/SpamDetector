@@ -40,17 +40,8 @@ class Classifier(ABC):
     @abstractmethod
     def predict(self, x):
         pass
-
-    @abstractmethod
-    def pickle_wrap(self):
-        pass
-
-    @abstractmethod
-    def pickle_unwrap(self) -> pi
-        pass
     
-    
-    def load(self, pickle_file_name) -> :
+    def load(self, pickle_file_name) -> 
 
         
        
