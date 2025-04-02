@@ -1,24 +1,22 @@
-
-#from ClassifierAdapter import info # General info to note what is happening with the process
-#from ClassifierAdapter import debug # Helpful debug info like current value states at different stages of execution; something thats 
-#from ClassifierAdapter import warn # Informs that something happened that might result in the application not doing what its supposed to down the line or someting is being used in an unintended way
-#from ClassifierAdapter import error # Informs of errors
-#from ClassifierAdapter import output # Use instead of print() for simple messages that don't belong to any level and wont be forward to java
-# from Timer import start_timer # Starts a timer
-# from Timer import end_timer # 
 from abc import ABC, abstractmethod
 import pickle
 import os
+import sys
 
 class AbstractClassifier(ABC):
     
     file_path = ''
     
     def __init__(self):
-        self.file_path = "/classifier/implementations/" + self.__class__.__name__ + "/" + self.__class__.__name__ + ".pkl"
-        pass
-        
-    def predict(email: str) -> bool:
+        # Get the actual folder of the subclass and create the dir there
+        module_file = sys.modules[self.__class__.__module__].__file__
+        concrete_dir = os.path.dirname(os.path.abspath(module_file))
+
+        self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
+
+
+    @abstractmethod
+    def predict(email: str):
         """ Interface method that uses a spam classifier system to tell whether a passed in email is spam or not. Should block caller until this return the result
 
         Args:
@@ -43,8 +41,11 @@ class AbstractClassifier(ABC):
         pass
     
     @abstractmethod
-    def predict(self, x) -> bool:
+    def predict(self, x):
         pass
+
+    def _test(self):
+        print(self.__class__.__name__)
     
 
     def load(self):
@@ -55,5 +56,7 @@ class AbstractClassifier(ABC):
         
     
     def save(self):
+        os.makedirs(os.path.dirname(self.file_path), exist_ok=True)
         with open(self.file_path, 'wb') as f:
             pickle.dump(self, f)
+
