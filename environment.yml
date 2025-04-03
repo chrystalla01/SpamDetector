@@ -7,11 +7,13 @@ channels:
 dependencies:
   - python=3.12.9
   - numpy
+  - sentence-transformers
   - torch
   - torchvision
   - scipy
+  - scikit-optimize
   - keras # neural networks and deep learning
-  - sentence-transformers
+  - pytest
   - pip
   - pip:
       - deslib==0.3.7 # DES library

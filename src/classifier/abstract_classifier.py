@@ -4,13 +4,13 @@ import pickle
 import os
 import sys
 
-from typing import TypeVar, Generic
+from typing import Any, List, TypeVar, Generic
 
 T = TypeVar('T', bound='AbstractClassifier')
 
 class AbstractClassifier(ABC, Generic[T]):
     
-    file_path = ''
+    #file_path = ''
     
     def __init__(self):
         # Get the actual folder of the subclass and create the dir there
@@ -39,17 +39,38 @@ class AbstractClassifier(ABC, Generic[T]):
     
     @abstractmethod
     def fit(self, X : np.ndarray, y : np.ndarray) -> T:
-        """ Method to train the classifier
+        """ Method to train the classifier on passed in data and labels
         
         Args:
             X (np.ndarray): array of training data (email vectors)
             y (np.ndarray): array of training data labels (true (spam) and false (ham) values)
             
         Returns:
-            Trained instance 
+            Trained instance of this concrete classifier
         
         """
+        pass
+    
+    @abstractmethod
+    def score(self, X : np.ndarray, y : np.ndarray) -> float:
+        """Scores (or tests) a classifier on passed in labeled data and returns a score based on classifier performance metrics
 
+        Args:
+            X (np.ndarray): array of data to score/test on
+            y (np.ndarray): array of labels to score/test on
+
+        Returns:
+            float: classification score as float
+        """
+        pass
+    
+    @abstractmethod
+    def update_hyperparameters(self, hyperparameters : List[Any]) -> None:
+        """Upates the underlying classifyers hyperparameters, either by remaking the classifier if needed, or calling set_params() for sklearn models
+
+        Args:
+            hyperparameters (List[Any]): list of hyperparameters. The hyperparameters will be in the same order you define the search space for your classifier for the training pipeline
+        """
         pass
     
     def _test(self):
@@ -66,4 +87,3 @@ class AbstractClassifier(ABC, Generic[T]):
         os.makedirs(os.path.dirname(self.file_path), exist_ok=True)
         with open(self.file_path, 'wb') as f:
             pickle.dump(self, f)
-
