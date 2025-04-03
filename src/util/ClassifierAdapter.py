@@ -50,7 +50,7 @@ def decode(message: str):
     import Classifier as classifier
     
     if message.startswith("/classify"):
-        import Timer as timer
+        import util.Timer as timer
         content = message[len("/classify "):]
         timer.start_timer()
         result = classifier.classify(content)

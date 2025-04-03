@@ -1,22 +1,32 @@
 from abc import ABC, abstractmethod
+import numpy as np
 import pickle
 import os
 import sys
 
-class AbstractClassifier(ABC):
+from typing import TypeVar, Generic
+
+T = TypeVar('T', bound='AbstractClassifier')
+
+class AbstractClassifier(ABC, Generic[T]):
     
     file_path = ''
     
     def __init__(self):
         # Get the actual folder of the subclass and create the dir there
         module_file = sys.modules[self.__class__.__module__].__file__
-        concrete_dir = os.path.dirname(os.path.abspath(module_file))
+        #concrete_dir = os.path.dirname(os.path.abspath(module_file))
+        if module_file is not None:
+            concrete_dir = os.path.dirname(os.path.abspath(module_file))
+            self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
+        else:
+            raise ValueError("Module file not found for the class.")
 
-        self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
+        #self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
 
 
     @abstractmethod
-    def predict(email: str):
+    def predict(self, x) -> bool:
         """ Interface method that uses a spam classifier system to tell whether a passed in email is spam or not. Should block caller until this return the result
 
         Args:
@@ -25,31 +35,28 @@ class AbstractClassifier(ABC):
         Returns:
             bool: true if email is spam and false if not spam
         """
-        return False
+        pass
     
     @abstractmethod
-    def fit(self, X, y):
-        """"
-        X: array of training data (vector emails)
-        y: target boolean classification values (true spam, false ham)
-        self
+    def fit(self, X : np.ndarray, y : np.ndarray) -> T:
+        """ Method to train the classifier
         
-
-        returns fitted classifier
+        Args:
+            X (np.ndarray): array of training data (email vectors)
+            y (np.ndarray): array of training data labels (true (spam) and false (ham) values)
+            
+        Returns:
+            Trained instance 
+        
         """
 
         pass
     
-    @abstractmethod
-    def predict(self, x):
-        pass
-
     def _test(self):
         print(self.__class__.__name__)
     
 
-    def load(self):
-        
+    def load(self) -> T:
         with open(self.file_path, 'rb') as f:
             classifier_instance = pickle.load(f)
         return classifier_instance

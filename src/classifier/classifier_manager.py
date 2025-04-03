@@ -17,7 +17,7 @@ class ClassifierManager:
         self.classifiers = {}
         self.load_classifiers()
 
-    def load_classifiers(self):
+    def load_classifiers(self) -> None:
         base_path = os.path.join(os.path.dirname(__file__), 'implementations')
         if not os.path.isdir(base_path):
             print(f"Implementations folder not found at: {base_path}")

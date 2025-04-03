@@ -1,18 +1,18 @@
 name: spam_detector
 channels:
   - defaults
+  - conda-forge
   - https://repo.anaconda.com/pkgs/main
   - https://repo.anaconda.com/pkgs/r
 dependencies:
-  - python3.12.9
-  - tensorflow
-  - pytorch
+  - python=3.12.9
   - numpy
+  - torch
+  - torchvision
   - scipy
   - keras # neural networks and deep learning
-  - pandas
-  - matplotlib
-  - pickle
+  - sentence-transformers
   - pip
   - pip:
       - deslib==0.3.7 # DES library
+      - pickl
