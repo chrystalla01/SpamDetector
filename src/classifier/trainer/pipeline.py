@@ -67,10 +67,13 @@ class AbstractTrainerPipeline(AbstractSingleton):
         Returns:
             float: optimizer objective value as (negative) float
         """
-        
-        self.classifier.update_hyperparameters(params)
-        self.classifier.fit(self.X_train, self.y_train)
-        return -self.classifier.score(self.X_validate, self.y_validate)
+        try:
+            self.classifier.update_hyperparameters(params)
+            self.classifier.fit(self.X_train, self.y_train)
+            return -self.classifier.score(self.X_validate, self.y_validate)
+        except ValueError:
+            Log().warning(f"Invalid hyperparameters {params}, will be ignored.")
+            return 1e6
     
     
     def train(self) -> None:
@@ -146,7 +149,7 @@ class DefaultTrainerPipeline(AbstractTrainerPipeline):
     """
 
     def optimize(self) -> List[Any]:
-        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self.search_space, n_calls=100, random_state=99)
+        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self.search_space, n_calls=300, random_state=99)
         if result != None:
             Log().info(f"Highest optimizer run score for [{self.classifier.__class__.__name__}] : {-result.fun}")
             return result.x

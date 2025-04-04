@@ -11,10 +11,10 @@ class LogisticRegression_c(AbstractClassifier):
     
     def _init_hook(self) -> None:
         self.hyperparameter_space = [
-            Categorical(['l1', 'l2'], name='penalty'),
+            Categorical(['l1', 'l2', 'elasticnet'], name='penalty'),
             Real(1e-5, 100, prior='log-uniform', name='C'),
-            Categorical(['liblinear', 'saga'], name='solver'),
-            Integer(1000, 2000, name='max_iter')
+            Categorical(['liblinear', 'newton-cholesky' , 'sag', 'saga', 'lbfgs'], name='solver'),
+            Integer(2000, 4000, name='max_iter')
         ]
         self.classifier = LogisticRegression(random_state=99)
     
