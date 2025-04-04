@@ -1,15 +1,19 @@
-
 from email import policy
 from email.parser import BytesParser
 import json
 import os
+import csv
+import sys
 import numpy as np
-from util.debug import Log, Timer
-from vectorizer.vectorizers import SBertEmbedder
-from database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from src.util.debug import Log, Timer
+from src.vectorizer.vectorizers import SBertEmbedder
+from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+csv.field_size_limit(10**7)  # 10 million characters
 
-def load_emails_from_folder(folder_path):
+def load_emails_from_folder(folder_path, label_str):
     emails = []
+    labels = []
+    label = 1 if label_str == "spam" else 0
     for filename in os.listdir(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
@@ -24,51 +28,107 @@ def load_emails_from_folder(folder_path):
                         if part.get_content_type() == "text/plain"
                     )
                 else:
+                    
                     content = email.get_payload(decode=True).decode(errors="ignore") # type: ignore
+                    #only add non empty emials 
+                if content.strip():
+                    emails.append(content)  # ONLY appending cleaned text content
+                    labels.append(label)
+    return emails, labels
 
-                emails.append(content)  # ONLY appending cleaned text content
-    return emails
+def load_csv_emails(csv_path):
+    emails = []
+    labels = []
+    if csv_path and os.path.exists(csv_path): 
+        with open(csv_path, newline='', encoding='utf-8') as csvfile:
+            reader = csv.reader(csvfile)
+            next(reader)  # skip header row
+            for row in reader:
+                if len(row) >= 2:  # ensure there are both label and text columns
+                    label = int(row[0].strip())  # convert label to 0 or 1
+                    email_text = row[1].strip()  # Extract email content
+                    if email_text:  # Ensure it's not empty
+                        labels.append(label)
+                        emails.append(email_text)
+
+    return labels, emails  # Return both labels and email texts
+
 
 # Connect to (or create) the SQLite database
-def store_embeddings(sentences, embeddings, label):
+def store_embeddings(sentences, embeddings, labels):
     embeddings_database = EmbeddingsDatabaseConnection()
     # Insert each sentence and its corresponding embedding into the database
-    for sentence, embedding in zip(sentences, embeddings):
+    for sentence, embedding, label in zip(sentences, embeddings, labels):
         # Convert the numpy array to a list and then to a JSON string
         embedding_json = json.dumps(embedding.tolist())
-        embeddings_database.add_embedding(sentence, embedding_json, label)
-        
+        embeddings_database.add_embedding(sentence, embedding_json, str(label))
 
-def embed_emails(sentences) -> np.ndarray:
+
+#the prompt parameter is optional and can be used
+#to provide additional context or instructions for the embedding process
+# for example prompt=" classification"
+def embed_emails(sentences, prompt=None) -> np.ndarray:
+    if not sentences:
+        return np.array([]) #retyrn empty array if no emails to embed
     vectorizer = SBertEmbedder()
     result_array = np.empty((len(sentences), vectorizer.get_embedding_length()))
     timer = Timer()
     timer.start("SBERT Embedding")
     for i, sentence in enumerate(sentences):
-        result_array[i] = vectorizer.vectorize(sentence)
+        if prompt:
+            result_array[i] = vectorizer.vectorize(sentence, prompt=prompt)  # Pass the prompt
+        else:
+            result_array[i] = vectorizer.vectorize(sentence)  # Default behavior
+
     timer.stop()
     return result_array
 
-def process_emails(email_folder, label):
-    #Load, clean, vectorize, and store emails in the database
-    emails = load_emails_from_folder(email_folder)
-    #cleaned_emails = [clean_text(email) for email in emails]
-    embeddings = embed_emails(emails)
-    store_embeddings(emails, embeddings, label)
-    Log().info(f"Processed {len(emails)} {label} emails and stored embeddings.")
 
-DATASET_FOLDER = "../../data/dataset/SpamAssassin"
-HAM_FOLDER = DATASET_FOLDER + "/Ham"
-SPAM_FOLDER = DATASET_FOLDER + "/Spam"
+def process_emails(email_folder=None, csv_file=None, label=None):
+    # Loads, vectorizes, and stores emails in the database.
+    emails = []
+    labels = []
+
+    # Load emails from .txt folder
+    if email_folder:
+        email_texts, email_labels = load_emails_from_folder(email_folder, label)
+        emails.extend(email_texts)
+        labels.extend(email_labels)
+
+    # Load emails from CSV
+    if csv_file:
+        csv_labels, csv_emails = load_csv_emails(csv_file)
+        emails.extend(csv_emails)
+        labels.extend(csv_labels)
+
+    if emails:
+        embeddings = embed_emails(emails)
+        store_embeddings(emails, embeddings, labels)
+        Log().info(f"Processed {len(emails)} {label if email_folder else 'CSV'} emails and stored embeddings.")
+
+# paths
+# DATASET_FOLDER = "../../data/dataset"
+# SPAMASSASSIN_FOLDER = os.path.join(DATASET_FOLDER, "SpamAssassin")
+# HAM_FOLDER = os.path.join(SPAMASSASSIN_FOLDER, "Ham")
+# SPAM_FOLDER = os.path.join(SPAMASSASSIN_FOLDER, "Spam")
+# ENRON_CSV = os.path.join(DATASET_FOLDER, "Enron_TREC", "combined_data.csv")
+
+
+HAM_FOLDER = "data/dataset/SpamAssasin/Ham"
+SPAM_FOLDER = "data/dataset/SpamAssasin/Spam"
+ENRON_CSV = "data/dataset/Enron_TREC/combined_data.csv"
 
 if __name__ == "__main__":
     current_dir = os.path.dirname(os.path.abspath(__file__))
-    data_dir = os.path.join(current_dir, '..', '..', 'data', 'dataset', 'SpamAssasin')
-    data_dir = os.path.normpath(data_dir)
+    data_dir = os.path.join(current_dir, "..", "..", "data", "dataset")
     
     embeddings_database = EmbeddingsDatabaseConnection()
     embeddings_database.delete_existing_embeddings()
     embeddings_database.create_table()
     
-    process_emails(data_dir + "/Ham", "ham")
-    process_emails(data_dir + "/Spam", "spam")
+    # Process SpamAssassin Dataset 
+    # process_emails(email_folder=HAM_FOLDER, label="ham")
+    # process_emails(email_folder=SPAM_FOLDER, label="spam")
+
+    # # Process Enron Dataset 
+    # process_emails(csv_file=ENRON_CSV)

@@ -3,7 +3,7 @@ from abc import abstractmethod
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-from common.abstract_singleton import AbstractSingleton
+from src.common.abstract_singleton import AbstractSingleton
 
 
 class AbstractVectorizer(AbstractSingleton):
