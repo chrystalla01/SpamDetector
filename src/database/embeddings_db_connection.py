@@ -6,9 +6,11 @@ import sqlite3
 import numpy as np
 import numpy.typing as ntp
 
+from util.debug import Log
+
 class EmbeddingsDatabaseConnection(AbstractSingleton):
 
-    def init_hook(self) -> None:
+    def _init_hook(self) -> None:
         current_dir = os.path.dirname(os.path.abspath(__file__))
         data_dir = os.path.join(current_dir, '..', '..', 'data', 'dataset')
         data_dir = os.path.normpath(data_dir)
@@ -25,6 +27,7 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
     def add_embedding(self, original_text : str, vector_string : str, class_label : str) -> None:
         self.cursor.execute(self.add_embedding_ps, (original_text, vector_string, class_label))
         self.connection.commit()
+        #Log().debug(f"Added embedding to db: {original_text[:20]}... : {vector_string} : {class_label}")
         
     def create_table(self) -> None:
         self.cursor.execute('''
@@ -36,10 +39,12 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         )
         ''')
         self.connection.commit()
+        Log().debug("Created embeddings table")
         
     def delete_existing_embeddings(self):
         self.cursor.execute(self.drop_table_ps)
         self.connection.commit()
+        Log().debug("Deleted existing embeddings from embedding database")
         
     def get_datapoint_count(self) -> int:
         self.cursor.execute(self.count_datapoints_ps)

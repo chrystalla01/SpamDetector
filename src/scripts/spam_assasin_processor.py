@@ -4,6 +4,7 @@ from email.parser import BytesParser
 import json
 import os
 import numpy as np
+from util.debug import Log, Timer
 from vectorizer.vectorizers import SBertEmbedder
 from database.embeddings_db_connection import EmbeddingsDatabaseConnection
 
@@ -41,10 +42,11 @@ def store_embeddings(sentences, embeddings, label):
 def embed_emails(sentences) -> np.ndarray:
     vectorizer = SBertEmbedder()
     result_array = np.empty((len(sentences), vectorizer.get_embedding_length()))
-    
+    timer = Timer()
+    timer.start("SBERT Embedding")
     for i, sentence in enumerate(sentences):
         result_array[i] = vectorizer.vectorize(sentence)
-    
+    timer.stop()
     return result_array
 
 def process_emails(email_folder, label):
@@ -53,13 +55,11 @@ def process_emails(email_folder, label):
     #cleaned_emails = [clean_text(email) for email in emails]
     embeddings = embed_emails(emails)
     store_embeddings(emails, embeddings, label)
-    print(f"Processed {len(emails)} {label} emails and stored embeddings.")
+    Log().info(f"Processed {len(emails)} {label} emails and stored embeddings.")
 
 DATASET_FOLDER = "../../data/dataset/SpamAssassin"
 HAM_FOLDER = DATASET_FOLDER + "/Ham"
 SPAM_FOLDER = DATASET_FOLDER + "/Spam"
-
-
 
 if __name__ == "__main__":
     current_dir = os.path.dirname(os.path.abspath(__file__))

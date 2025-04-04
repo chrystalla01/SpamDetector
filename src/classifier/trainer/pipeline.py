@@ -12,7 +12,7 @@ from database.embeddings_db_connection import EmbeddingsDatabaseConnection
 
 class AbstractTrainerPipeline(AbstractSingleton):
     
-    def init_hook(self) -> None:
+    def _init_hook(self) -> None:
         # Required/universal init
         self.data_db = EmbeddingsDatabaseConnection()
         self.datapoint_count : int = self.data_db.get_datapoint_count()
@@ -120,7 +120,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
 from skopt import gp_minimize
 
 class DefaultTrainerPipeline(AbstractTrainerPipeline):
-    """Default training pipeline, passing in vectors to the classifier and running Bayesian optmization
+    """Default training pipeline, passing in vectors to the classifier and running Bayesian optimization
 
     Args:
         AbstractTrainerPipeline (_type_): _description_

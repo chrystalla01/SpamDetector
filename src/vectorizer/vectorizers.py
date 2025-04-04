@@ -30,9 +30,7 @@ class AbstractVectorizer(AbstractSingleton):
 
 class SBertEmbedder(AbstractVectorizer):
     
-    
-    
-    def init_hook(self) -> None:
+    def _init_hook(self) -> None:
         # Load the pretrained Sentence Transformer model
         self.model = SentenceTransformer("all-MiniLM-L6-v2")
         

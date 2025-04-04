@@ -14,6 +14,7 @@ dependencies:
   - scikit-optimize
   - keras # neural networks and deep learning
   - pytest
+  - loguru # Logging
   - pip
   - pip:
       - deslib==0.3.7 # DES library
