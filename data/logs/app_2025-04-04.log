@@ -1,7 +1,0 @@
-2025-04-04 14:56:29 (INFO) | ------------------- Session Start -------------------
-2025-04-04 14:56:29 (DEBUG) | Deleted existing embeddings from embedding database
-2025-04-04 14:56:29 (DEBUG) | Created embeddings table
-2025-04-04 14:58:37 (TIMER) | Process [SBERT Embedding] took: 123.87 seconds
-2025-04-04 14:58:45 (INFO) | Processed 4400 ham emails and stored embeddings.
-2025-04-04 14:59:52 (TIMER) | Process [SBERT Embedding] took: 64.04 seconds
-2025-04-04 14:59:57 (INFO) | Processed 2398 spam emails and stored embeddings.

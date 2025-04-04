@@ -21,7 +21,7 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         self.drop_table_ps = "DROP TABLE IF EXISTS email_embeddings"
         self.count_datapoints_ps = "SELECT COUNT(*) FROM email_embeddings"
         self.get_first_row_ps = "SELECT * FROM email_embeddings WHERE email_embeddings.id=1"
-        self.get_all_vectors_labels_ps = "SELECT embedding, label FROM email_embeddings"
+        self.get_all_vectors_labels_ps = "SELECT embedding, label FROM email_embeddings ORDER BY id ASC"
         
     
     def add_embedding(self, original_text : str, vector_string : str, class_label : str) -> None:

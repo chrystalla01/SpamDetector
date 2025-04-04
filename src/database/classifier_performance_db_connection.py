@@ -1,0 +1,39 @@
+
+import sqlite3
+
+
+class ClassifierPerformanceDatabaseConnection():
+    """A connection object providing easy access to operations on a classifier-specific performance database
+    """
+    
+    def __init__(self, database_dir : str, database_name : str) -> None:
+        self.connection = sqlite3.connect(database_dir + "/" + database_name + ".sqlite3")
+        self.cursor = self.connection.cursor()
+        
+        self.create_table() # Make sure table exists
+        
+        
+    def create_table(self) -> None:
+        self.cursor.execute('''
+        CREATE TABLE IF NOT EXISTS trained_classifier_performance (
+            datapoint_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            predicted_label TEXT,
+            actual_label TEXT,
+            predicted_correctly BOOLEAN
+        )''')
+        self.connection.commit()
+    
+    def add_prediction_info(self, predicted_label : str, actual_label : str, predicted_correctly : bool) -> None:
+        self.cursor.execute('''
+        INSERT INTO trained_classifier_performance (predicted_label, actual_label, predicted_correctly) VALUES (?, ?, ?)
+        ''', (predicted_label, actual_label, predicted_correctly))
+        self.connection.commit()
+    
+    def clear_previous_prediction_info(self) -> None:
+        self.cursor.execute('''
+        DROP TABLE IF EXISTS trained_classifier_performance
+        ''')
+        self.connection.commit()
+        self.create_table() # Recreate table
+        
+        

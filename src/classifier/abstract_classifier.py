@@ -3,6 +3,7 @@ import numpy as np
 import pickle
 import os
 import sys
+from database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
 
 from typing import Any, List, TypeVar, Generic
 
@@ -18,11 +19,15 @@ class AbstractClassifier(ABC, Generic[T]):
         #concrete_dir = os.path.dirname(os.path.abspath(module_file))
         if module_file is not None:
             concrete_dir = os.path.dirname(os.path.abspath(module_file))
-            self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
+            self.serialized_file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
+            self.performance_database_path = os.path.join(concrete_dir, "data")
+            self.performance_database_connection = ClassifierPerformanceDatabaseConnection(self.performance_database_path, self.__class__.__name__ + "_perf")
         else:
             raise ValueError("Module file not found for the class.")
 
+        self.hyperparameter_space : List[Any] = []
         #self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
+        self._init_hook()
 
 
     @abstractmethod
@@ -73,17 +78,30 @@ class AbstractClassifier(ABC, Generic[T]):
         """
         pass
     
+    @abstractmethod
+    def _init_hook(self) -> None:
+        pass
+    
+    def get_hyperparameter_space(self) -> List[Any]:
+        return self.hyperparameter_space
+    
     def _test(self):
         print(self.__class__.__name__)
     
 
     def load(self) -> T:
-        with open(self.file_path, 'rb') as f:
+        with open(self.serialized_file_path, 'rb') as f:
             classifier_instance = pickle.load(f)
         return classifier_instance
         
     
     def save(self):
-        os.makedirs(os.path.dirname(self.file_path), exist_ok=True)
-        with open(self.file_path, 'wb') as f:
+        os.makedirs(os.path.dirname(self.serialized_file_path), exist_ok=True)
+        with open(self.serialized_file_path, 'wb') as f:
             pickle.dump(self, f)
+            
+    def add_prediction_info(self, predicted_label : str, actual_label : str) -> None:
+        self.performance_database_connection.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
+        
+    def clear_previous_prediction_info(self) -> None:
+        self.performance_database_connection.clear_previous_prediction_info()
