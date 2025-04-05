@@ -1,24 +1,21 @@
 import os
 import sys
 from loguru import logger
-from src.common.abstract_singleton import AbstractSingleton
+from common.abstract_singleton import AbstractSingleton
 
 
 class Log(AbstractSingleton):
     
-    def _init_hook(self) -> None:
+    def _init_hook(self) -> None:  
         # Build path to log directory
         self._current_dir = os.path.dirname(os.path.abspath(__file__))
         self._log_dir = os.path.join(self._current_dir, '..', '..', 'data', 'logs')
         self._log_dir = os.path.normpath(self._log_dir)
-        
         # Remove default logger (since we're adding a console logger and file logger)
         self._logger = logger
         self._logger.remove()
-        
         # Add timer level
         self._logger.level("TIMER", no=10, color="<cyan>", icon="[TIMER]")
-        
         self._logger.add(
             os.path.join(self._log_dir, "app_{time:YYYY-MM-DD}.log"),
             rotation=("1 day"),  # Rotate logs daily
@@ -26,7 +23,6 @@ class Log(AbstractSingleton):
             format="{time:YYYY-MM-DD HH:mm:ss} ({level}) | {message}",
             enqueue=True  # Ensures logs are queued
         )
-
         # Console logger
         self._logger.add(
             sys.stdout,
@@ -34,9 +30,9 @@ class Log(AbstractSingleton):
             enqueue=True,
             format="<yellow>{time:YYYY-MM-DD HH:mm:ss}</yellow> ({level}) | <white>{message}</white>"
         )
-        
         # Finished setup
         self._logger.info("------------------- Session Start -------------------")
+        
             
     @classmethod
     def trace(cls, message : str, source = None) -> None:

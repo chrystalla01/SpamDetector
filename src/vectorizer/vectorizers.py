@@ -4,9 +4,6 @@ import re
 import numpy as np
 from sentence_transformers import SentenceTransformer
 import string
-from nltk.corpus import stopwords
-from nltk.stem import PorterStemmer
-from nltk.tokenize import word_tokenize
 
 from src.common.abstract_singleton import AbstractSingleton
 

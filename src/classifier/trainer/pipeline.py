@@ -11,10 +11,16 @@ import numpy.typing as ntp
 from database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from util.debug import Log, Timer
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from classifier.abstract_classifier import AbstractClassifier
+
 class AbstractTrainerPipeline(AbstractSingleton):
-    
-    def _init_hook(self) -> None:
+            
+    def _init_hook(self, classifier : AbstractClassifier[Any]) -> None:
         # Required/universal init
+        self.classifier = classifier
         self.data_db = EmbeddingsDatabaseConnection()
         self.datapoint_count : int = self.data_db.get_datapoint_count()
         self.input_vector_size : int = self.data_db.get_vector_size()
@@ -26,11 +32,8 @@ class AbstractTrainerPipeline(AbstractSingleton):
         self.y_validate : ntp.NDArray[np.int8]
         self.classifier : AbstractClassifier[Any]
         self.search_space : List[Any] = []
-        
-        # Optional, pipeline specific init
-        self.pipeline_init_hook();
-        
-        Log().info("Setup training pipeline")
+        self.log_optimizer_every_n_steps = 5
+        Log().info("Setup base training pipeline", self)
     
     
     def pipeline_init_hook(self) -> None:
@@ -38,24 +41,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
     
     @abstractmethod
     def optimize(self) -> List[Any]:
-        pass  
-    
-    def register_classifier(self, classifier : 'AbstractClassifier[Any]') -> None:
-        """_summary_
-
-        Args:
-            classifier (AbstractClassifier[Any]): _description_
-        """
-        self.classifier = classifier
-        Log().info(f"Registered classifier: {self.classifier.__class__.__name__}", self)
-    
-    def register_search_space(self, hyperparameter_search_space : List[Any]) -> None:
-        """_summary_
-
-        Args:
-            hyperparameter_search_space (dict[Any, Any]): _description_
-        """
-        self.search_space = hyperparameter_search_space
+        pass
 
 
     def optimizer_objective(self, params : List[Any]) -> float:
@@ -68,12 +54,31 @@ class AbstractTrainerPipeline(AbstractSingleton):
             float: optimizer objective value as (negative) float
         """
         try:
-            self.classifier.update_hyperparameters(params)
+            # Convert to dictionary for ease of use in the classifiers
+            param_dict: dict[str, Any] = self._params_list_to_dict(params)
+            
+            # Get custom penalty for invalid hyperparameter combinations
+            hook_penalty: float | None = self.classifier._optimizer_hook(param_dict)
+            if hook_penalty != None:
+                return -hook_penalty
+            
+            # Update hyperparams
+            self.classifier.update_hyperparameters(param_dict)
+            
+            # Fit on new params
             self.classifier.fit(self.X_train, self.y_train)
             return -self.classifier.score(self.X_validate, self.y_validate)
         except ValueError:
-            Log().warning(f"Invalid hyperparameters {params}, will be ignored.")
-            return 1e6
+            Log().warning(f"Invalid hyperparameters {params}, will be ignored.", self)
+            return -10 # Returns default penalty of -10 if c
+        except:
+            Log().warning(f"Miscallenious exception when training classifier ", self)
+            return -10
+        
+    def _params_list_to_dict(self, params_list : List[Any]) -> dict[str, Any]:
+        # Convert to dictionary for ease of use in the classifiers
+        param_names: List[str] = [space.name for space in self.search_space]
+        return  dict(zip(param_names, params_list))
     
     
     def train(self) -> None:
@@ -103,7 +108,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         timer.start("Optimizer")
         optimal_params = self.optimize()
         timer.stop()
-        Log().info(f"Found ideal hyperparameters for [{self.classifier.__class__.__name__}] : {optimal_params}")
+        Log().info(f"Found ideal hyperparameters for [{self.classifier.__class__.__name__}] : {optimal_params}", source=self)
         
         # If optimal parameters were found correctly
         if optimal_params != []:
@@ -111,7 +116,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
             timer.start("Predict on all data")
             self.predict_on_all()
             timer.stop()
-            Log().info("Finished training pipeline")
+            Log().info("Finished training pipeline", self)
         else:
             Log().error("Ideal hyperparameters were not found correctly. Final training and predictions on all available data will not run.", self)
         
@@ -127,7 +132,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         )
     
     def final_train(self, final_hyperparameters : List[Any]) -> None:
-        self.classifier.update_hyperparameters(final_hyperparameters)
+        self.classifier.update_hyperparameters(self._params_list_to_dict(final_hyperparameters))
         self.classifier.fit(self.X_train, self.y_train)
         # self.classifier.score(self.X_validate, self.y_validate)
         
@@ -138,6 +143,15 @@ class AbstractTrainerPipeline(AbstractSingleton):
             result : bool = self.classifier.predict(x.reshape(1, -1))
             self.classifier.add_prediction_info("Spam" if result else "Ham", "Spam" if y == 1 else "Ham")
             
+    def optimizer_callback(self, res : OptimizeResult) -> None:
+        try:
+            if res.nit % self.log_optimizer_every_n_steps == 0:
+                Log().info(f"Optimizer current parameters : {res.x}; Classifier best score : {res.fun}", self)
+        except AttributeError:
+            #Log().warning("Optimizer result attribute error")
+            h = 4
+            
+        
             
 from skopt import gp_minimize
 
@@ -147,11 +161,15 @@ class DefaultTrainerPipeline(AbstractTrainerPipeline):
     Args:
         AbstractTrainerPipeline (_type_): _description_
     """
+    
+    def _init_hook(self, classifier : AbstractClassifier[Any]) -> None:
+        super()._init_hook(classifier)
+        
 
     def optimize(self) -> List[Any]:
-        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self.search_space, n_calls=300, random_state=99)
+        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self.search_space, n_calls=300, random_state=99, callback=self.optimizer_callback, n_jobs=6)
         if result != None:
-            Log().info(f"Highest optimizer run score for [{self.classifier.__class__.__name__}] : {-result.fun}")
+            Log().info(f"Highest optimizer run score for [{self.classifier.__class__.__name__}] : {-result.fun}", self)
             return result.x
         else:
             return []

@@ -5,7 +5,7 @@ import os
 import sys
 from database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
 
-from typing import Any, List, TypeVar, Generic
+from typing import Any, Dict, List, Self, TypeVar, Generic
 
 T = TypeVar('T', bound='AbstractClassifier')
 
@@ -13,7 +13,11 @@ class AbstractClassifier(ABC, Generic[T]):
     
     #file_path = ''
     
-    def __init__(self):
+    def __new__(cls, *args, **kwargs) -> Self:
+        instance = super(AbstractClassifier, cls).__new__(cls)
+        return instance
+    
+    def __init__(self, *args, **kwargs) -> None:
         # Get the actual folder of the subclass and create the dir there
         module_file = sys.modules[self.__class__.__module__].__file__
         #concrete_dir = os.path.dirname(os.path.abspath(module_file))
@@ -26,9 +30,12 @@ class AbstractClassifier(ABC, Generic[T]):
             raise ValueError("Module file not found for the class.")
 
         self.hyperparameter_space : List[Any] = []
+        self._init_hook(*args, **kwargs)
         #self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
-        self._init_hook()
 
+    @abstractmethod
+    def _init_hook(self, *args : Any, **kwargs : Any) -> None:
+        pass
 
     @abstractmethod
     def predict(self, x) -> bool:
@@ -70,7 +77,7 @@ class AbstractClassifier(ABC, Generic[T]):
         pass
     
     @abstractmethod
-    def update_hyperparameters(self, hyperparameters : List[Any]) -> None:
+    def update_hyperparameters(self, hyperparameters : dict[str, Any]) -> None:
         """Upates the underlying classifyers hyperparameters, either by remaking the classifier if needed, or calling set_params() for sklearn models
 
         Args:
@@ -78,8 +85,17 @@ class AbstractClassifier(ABC, Generic[T]):
         """
         pass
     
+    
     @abstractmethod
-    def _init_hook(self) -> None:
+    def _optimizer_hook(self, hyperparameters : dict[str, Any]) -> float | None:
+        """Classifier specific optimizer hook, which can implement custom penalties for invalid hyperparameter combinations
+
+        Args:
+            dict (_type_): _description_
+
+        Returns:
+            float: _description_
+        """
         pass
     
     def get_hyperparameter_space(self) -> List[Any]:

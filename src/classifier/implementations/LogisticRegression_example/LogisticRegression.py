@@ -1,5 +1,5 @@
 
-from typing import Any, List
+from typing import Any, Dict, List
 from numpy import ndarray
 import numpy.typing as npt
 from sklearn.linear_model import LogisticRegression
@@ -11,10 +11,10 @@ class LogisticRegression_c(AbstractClassifier):
     
     def _init_hook(self) -> None:
         self.hyperparameter_space = [
-            Categorical(['l1', 'l2', 'elasticnet'], name='penalty'),
-            Real(1e-5, 100, prior='log-uniform', name='C'),
-            Categorical(['liblinear', 'newton-cholesky' , 'sag', 'saga', 'lbfgs'], name='solver'),
-            Integer(2000, 4000, name='max_iter')
+            Categorical(['l1'], name='penalty'),
+            Real(18, 100, prior='log-uniform', name='C'),
+            Categorical(['liblinear'], name='solver'),
+            Integer(2000, 8000, name='max_iter')
         ]
         self.classifier = LogisticRegression(random_state=99)
     
@@ -25,19 +25,19 @@ class LogisticRegression_c(AbstractClassifier):
     def fit(self, X: ndarray, y: ndarray) -> None:
         self.classifier.fit(X, y)
     
-    def update_hyperparameters(self, hyperparameters: List[Any]) -> None:
+    def update_hyperparameters(self, hyperparameters: dict[str, Any]) -> None:
         # Recreate classifier to clean trained data
         self.classifier = LogisticRegression(random_state=99)
-
-        param_names = [space.name for space in self.hyperparameter_space]
-        param_dict = dict(zip(param_names, hyperparameters))
-
-        self.classifier.set_params(**param_dict)
+        
+        # Set parameters
+        self.classifier.set_params(**hyperparameters)
     
     def score(self, X: ndarray, y: ndarray) -> float:
         return float(self.classifier.score(X, y))
+    
+    def _optimizer_hook(self, hyperparameters : dict[str, Any]) -> float | None:
+        return None
 
 if __name__ == "__main__":
-    pipeline = DefaultTrainerPipeline()
-    pipeline.register_classifier(LogisticRegression_c())
+    pipeline = DefaultTrainerPipeline(classifier=LogisticRegression_c())
     pipeline.train()
