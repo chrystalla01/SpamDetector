@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 class AbstractTrainerPipeline(AbstractSingleton):
             
-    def _init_hook(self, classifier : AbstractClassifier[Any]) -> None:
+    def _init_hook(self, classifier : AbstractClassifier[Any], invalid_param_penalty = 10) -> None:
         # Required/universal init
         self.classifier = classifier
         self.data_db = EmbeddingsDatabaseConnection()
@@ -33,6 +33,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         self.classifier : AbstractClassifier[Any]
         self.search_space : List[Any] = []
         self.log_optimizer_every_n_steps = 5
+        self.o_invalid_param_penalty : float = invalid_param_penalty
         Log().info("Setup base training pipeline", self)
     
     
@@ -70,10 +71,11 @@ class AbstractTrainerPipeline(AbstractSingleton):
             return -self.classifier.score(self.X_validate, self.y_validate)
         except ValueError:
             Log().warning(f"Invalid hyperparameters {params}, will be ignored.", self)
-            return -10 # Returns default penalty of -10 if c
+            return -self.o_invalid_param_penalty # Returns default penalty of -10 if c
         except:
             Log().warning(f"Miscallenious exception when training classifier ", self)
-            return -10
+            return -self.o_invalid_param_penalty
+        
         
     def _params_list_to_dict(self, params_list : List[Any]) -> dict[str, Any]:
         # Convert to dictionary for ease of use in the classifiers
@@ -155,26 +157,24 @@ class AbstractTrainerPipeline(AbstractSingleton):
             
 from skopt import gp_minimize
 
-class DefaultTrainerPipeline(AbstractTrainerPipeline):
+class BayesianTrainerPipeline(AbstractTrainerPipeline):
     """Default training pipeline, passing in vectors to the classifier and running Bayesian optimization
 
     Args:
         AbstractTrainerPipeline (_type_): _description_
     """
     
-    def _init_hook(self, classifier : AbstractClassifier[Any]) -> None:
-        super()._init_hook(classifier)
-        
+    def _init_hook(self, classifier : AbstractClassifier[Any], invalid_param_penalty=10, n_calls = 30, n_jobs=6) -> None:
+        super()._init_hook(classifier, invalid_param_penalty)
+        self.o_random_state = 99
+        self.o_n_calls = n_calls
+        self.o_callback = self.optimizer_callback
+        self.o_n_jobs = n_jobs
 
     def optimize(self) -> List[Any]:
-        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self.search_space, n_calls=300, random_state=99, callback=self.optimizer_callback, n_jobs=6)
+        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self.search_space, n_calls=300, random_state=99, callback=self.o_callback, n_jobs=6)
         if result != None:
             Log().info(f"Highest optimizer run score for [{self.classifier.__class__.__name__}] : {-result.fun}", self)
             return result.x
         else:
             return []
-        
-        
-        
-        
-        

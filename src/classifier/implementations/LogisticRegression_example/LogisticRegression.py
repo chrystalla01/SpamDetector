@@ -5,13 +5,13 @@ import numpy.typing as npt
 from sklearn.linear_model import LogisticRegression
 from classifier.abstract_classifier import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
-from classifier.trainer.pipeline import DefaultTrainerPipeline
+from classifier.trainer.pipeline import BayesianTrainerPipeline
 
 class LogisticRegression_c(AbstractClassifier):
     
     def _init_hook(self) -> None:
         self.hyperparameter_space = [
-            Categorical(['l1'], name='penalty'),
+            Categorical(['l1', 'l2'], name='penalty'),
             Real(18, 100, prior='log-uniform', name='C'),
             Categorical(['liblinear'], name='solver'),
             Integer(2000, 8000, name='max_iter')
@@ -39,5 +39,4 @@ class LogisticRegression_c(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
-    pipeline = DefaultTrainerPipeline(classifier=LogisticRegression_c())
-    pipeline.train()
+    BayesianTrainerPipeline(classifier=LogisticRegression_c(), n_calls=300).train()

@@ -94,7 +94,7 @@ class AbstractClassifier(ABC, Generic[T]):
             dict (_type_): _description_
 
         Returns:
-            float: _description_
+            float: penalty to apply, in range (0:pos inf]. Lower number -> higher penalty
         """
         pass
     
