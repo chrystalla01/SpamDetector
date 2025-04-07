@@ -1,7 +1,7 @@
 
-from typing import Any, Dict, List
-from numpy import ndarray
-import numpy.typing as npt
+from typing import Any, Dict, List, Self
+from numpy import float64, ndarray, int_
+from numpy.typing import NDArray
 from sklearn.linear_model import LogisticRegression
 from classifier.abstract_classifier import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
@@ -12,25 +12,31 @@ class LogisticRegression_c(AbstractClassifier):
     def _init_hook(self) -> None:
         self.hyperparameter_space = [
             Categorical(['l1', 'l2'], name='penalty'),
-            Real(18, 100, prior='log-uniform', name='C'),
-            Categorical(['liblinear'], name='solver'),
-            Integer(2000, 8000, name='max_iter')
+            Real(12, 100, prior='log-uniform', name='C'),
+            Categorical(['liblinear', 'saga'], name='solver'),
+            Integer(2000, 5000, name='max_iter')
         ]
-        self.classifier = LogisticRegression(random_state=99)
+        self.current_hyperparams = {}
+        self.classifier = LogisticRegression(random_state=99) # Make sure to have consistent random state
     
-    def predict(self, x: ndarray) -> bool:
-        y_pred: npt.NDArray[Any] = self.classifier.predict(x)
-        return bool(y_pred[0])
+    def predict(self, x: NDArray[Any]) -> NDArray[int_]:
+        y_pred: NDArray[Any] = self.classifier.predict(x)
+        return y_pred
+    
+    def predict_proba(self, x: NDArray[Any]) -> NDArray[float64]:
+        return self.classifier.predict_proba(x)
         
-    def fit(self, X: ndarray, y: ndarray) -> None:
+    def fit(self, X: NDArray[Any], y: NDArray[Any]) -> Self:
         self.classifier.fit(X, y)
+        return self
     
-    def update_hyperparameters(self, hyperparameters: dict[str, Any]) -> None:
-        # Recreate classifier to clean trained data
-        self.classifier = LogisticRegression(random_state=99)
-        
+    def update_hyperparameters(self, hyperparameters: dict[str, Any]) -> None:        
+        self.current_hyperparams = hyperparameters
         # Set parameters
         self.classifier.set_params(**hyperparameters)
+        
+    def get_hyperparameters(self) -> Dict[str, Any]:
+        return self.current_hyperparams
     
     def score(self, X: ndarray, y: ndarray) -> float:
         return float(self.classifier.score(X, y))
@@ -39,4 +45,4 @@ class LogisticRegression_c(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
-    BayesianTrainerPipeline(classifier=LogisticRegression_c(), n_calls=300).train()
+    BayesianTrainerPipeline(classifier=LogisticRegression_c(), n_calls=150).train()

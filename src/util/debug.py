@@ -11,6 +11,8 @@ class Log(AbstractSingleton):
         self._current_dir = os.path.dirname(os.path.abspath(__file__))
         self._log_dir = os.path.join(self._current_dir, '..', '..', 'data', 'logs')
         self._log_dir = os.path.normpath(self._log_dir)
+        os.makedirs(self._log_dir, exist_ok=True)
+        
         # Remove default logger (since we're adding a console logger and file logger)
         self._logger = logger
         self._logger.remove()

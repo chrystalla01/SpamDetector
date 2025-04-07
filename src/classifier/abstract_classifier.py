@@ -1,8 +1,12 @@
 from abc import ABC, abstractmethod
 import numpy as np
+from numpy.typing import NDArray
+from numpy import int_, float64
 import pickle
 import os
 import sys
+
+from sklearn.base import BaseEstimator, ClassifierMixin
 from database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
 
 from typing import Any, Dict, List, Self, TypeVar, Generic
@@ -10,8 +14,6 @@ from typing import Any, Dict, List, Self, TypeVar, Generic
 T = TypeVar('T', bound='AbstractClassifier')
 
 class AbstractClassifier(ABC, Generic[T]):
-    
-    #file_path = ''
     
     def __new__(cls, *args, **kwargs) -> Self:
         instance = super(AbstractClassifier, cls).__new__(cls)
@@ -27,7 +29,7 @@ class AbstractClassifier(ABC, Generic[T]):
             self.performance_database_path = os.path.join(concrete_dir, "data")
             self.performance_database_connection = ClassifierPerformanceDatabaseConnection(self.performance_database_path, self.__class__.__name__ + "_perf")
         else:
-            raise ValueError("Module file not found for the class.")
+            raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
 
         self.hyperparameter_space : List[Any] = []
         self._init_hook(*args, **kwargs)
@@ -38,33 +40,44 @@ class AbstractClassifier(ABC, Generic[T]):
         pass
 
     @abstractmethod
-    def predict(self, x) -> bool:
-        """ Interface method that uses a spam classifier system to tell whether a passed in email is spam or not. Should block caller until this return the result
+    def predict(self, x : NDArray[Any]) -> NDArray[int_]:
+        """Predicts a class label for an array of input data
 
         Args:
-            email (str): A whole email with its metadata as a string
+            x (NDArray[Any]): list of datapoints to predict on
 
         Returns:
-            bool: true if email is spam and false if not spam
+            NDArray[int_]: array with 
         """
         pass
     
     @abstractmethod
-    def fit(self, X : np.ndarray, y : np.ndarray) -> T:
-        """ Method to train the classifier on passed in data and labels
+    def predict_proba(self, x : NDArray[Any]) -> NDArray[float64]:
+        """Predicts the probabilities of each given datapoint belonging to the available classes
+
+        Args:
+            x (NDArray[Any]): 
+
+        Returns:
+            NDArray[float64]: _description_
+        """
+        pass
+    
+    @abstractmethod
+    def fit(self, X : NDArray[Any], y : NDArray[Any]) -> T:
+        """Method to train the classifier on passed in data and labels
         
         Args:
-            X (np.ndarray): array of training data (email vectors)
-            y (np.ndarray): array of training data labels (true (spam) and false (ham) values)
+            X (NDArray[Any]): array of training data (email vectors)
+            y (NDArray[Any]): array of training data labels (true (spam) and false (ham) values) 
             
         Returns:
             Trained instance of this concrete classifier
-        
         """
         pass
     
     @abstractmethod
-    def score(self, X : np.ndarray, y : np.ndarray) -> float:
+    def score(self, X : NDArray[Any], y : NDArray[Any]) -> float:
         """Scores (or tests) a classifier on passed in labeled data and returns a score based on classifier performance metrics
 
         Args:
@@ -78,10 +91,16 @@ class AbstractClassifier(ABC, Generic[T]):
     
     @abstractmethod
     def update_hyperparameters(self, hyperparameters : dict[str, Any]) -> None:
-        """Upates the underlying classifyers hyperparameters, either by remaking the classifier if needed, or calling set_params() for sklearn models
+        """Upates the underlying classifiers hyperparameters however the underlying model allows. The model should also be 
 
         Args:
-            hyperparameters (List[Any]): list of hyperparameters. The hyperparameters will be in the same order you define the search space for your classifier for the training pipeline
+            hyperparameters (List[Any]): dictionary of hyperparameters where the keys correspond to the 'name' parameter in the search space definition.
+        """
+        pass
+    
+    @abstractmethod
+    def get_hyperparameters(self) -> dict[str, Any]:
+        """Gets the current hyperparameters if the underlying classifier
         """
         pass
     
@@ -91,7 +110,7 @@ class AbstractClassifier(ABC, Generic[T]):
         """Classifier specific optimizer hook, which can implement custom penalties for invalid hyperparameter combinations
 
         Args:
-            dict (_type_): _description_
+            dict (str, Any): 
 
         Returns:
             float: penalty to apply, in range (0:pos inf]. Lower number -> higher penalty
@@ -103,18 +122,17 @@ class AbstractClassifier(ABC, Generic[T]):
     
     def _test(self):
         print(self.__class__.__name__)
-    
 
-    def load(self) -> T:
+    def load(self) -> T | None:
         with open(self.serialized_file_path, 'rb') as f:
             classifier_instance = pickle.load(f)
         return classifier_instance
-        
     
-    def save(self):
+    def save(self) -> bool:
         os.makedirs(os.path.dirname(self.serialized_file_path), exist_ok=True)
         with open(self.serialized_file_path, 'wb') as f:
             pickle.dump(self, f)
+        return True
             
     def add_prediction_info(self, predicted_label : str, actual_label : str) -> None:
         self.performance_database_connection.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
