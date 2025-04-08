@@ -7,7 +7,7 @@ import os
 import sys
 
 from sklearn.base import BaseEstimator, ClassifierMixin
-from database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
+from src.database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
 
 from typing import Any, Dict, List, Self, TypeVar, Generic
 

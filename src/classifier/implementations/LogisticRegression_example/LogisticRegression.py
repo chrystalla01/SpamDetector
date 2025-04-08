@@ -3,18 +3,18 @@ from typing import Any, Dict, List, Self
 from numpy import float64, ndarray, int_
 from numpy.typing import NDArray
 from sklearn.linear_model import LogisticRegression
-from classifier.abstract_classifier import AbstractClassifier
+from src.classifier.abstract_classifier import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
-from classifier.trainer.pipeline import BayesianTrainerPipeline
+from src.classifier.trainer.pipeline import BayesianTrainerPipeline
 
 class LogisticRegression_c(AbstractClassifier):
     
     def _init_hook(self) -> None:
         self.hyperparameter_space = [
-            Categorical(['l1', 'l2'], name='penalty'),
-            Real(12, 100, prior='log-uniform', name='C'),
-            Categorical(['liblinear', 'saga'], name='solver'),
-            Integer(2000, 5000, name='max_iter')
+            Categorical(['l2'], name='penalty'),
+            Real(37, 50, prior='log-uniform', name='C'),
+            Categorical(['liblinear'], name='solver'),
+            Integer(4000, 7000, prior='log-uniform', name='max_iter')
         ]
         self.current_hyperparams = {}
         self.classifier = LogisticRegression(random_state=99) # Make sure to have consistent random state

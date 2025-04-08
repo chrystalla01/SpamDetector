@@ -1,21 +1,21 @@
 from abc import abstractmethod
 from typing import Any, Callable, List
 
-from scipy.optimize._optimize import OptimizeResult
+from scipy.optimize import OptimizeResult
 from sklearn.model_selection import StratifiedKFold, train_test_split
-from classifier.abstract_classifier import AbstractClassifier
-from common.abstract_singleton import AbstractSingleton
+from src.classifier.abstract_classifier import AbstractClassifier
+from src.common.abstract_singleton import AbstractSingleton
 import numpy as np
 import numpy.typing as ntp
 from numpy.typing import NDArray
 from numpy import floating, int_
-from database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from util.debug import Log, Timer
+from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from src.util.debug import Log, Timer
 
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from classifier.abstract_classifier import AbstractClassifier
+    from src.classifier.abstract_classifier import AbstractClassifier
 
 class AbstractTrainerPipeline(AbstractSingleton):
             
@@ -132,6 +132,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
                 return np.mean([self.o_invalid_param_penalty])
         
         mean_score = np.mean(scores)
+
         Log().info(f"Current [{self.classifier.__class__.__name__}] cross validation score: {mean_score}; Folds : {scores}", self)
         return mean_score
             

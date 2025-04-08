@@ -1,7 +1,7 @@
 import os
 import sys
 from loguru import logger
-from common.abstract_singleton import AbstractSingleton
+from src.common.abstract_singleton import AbstractSingleton
 
 
 class Log(AbstractSingleton):

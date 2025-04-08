@@ -1,12 +1,12 @@
 import json
 import os
 from typing import List, Tuple
-from common.abstract_singleton import AbstractSingleton
+from src.common.abstract_singleton import AbstractSingleton
 import sqlite3
 import numpy as np
 import numpy.typing as ntp
 
-from util.debug import Log
+from src.util.debug import Log
 
 class EmbeddingsDatabaseConnection(AbstractSingleton):
 
