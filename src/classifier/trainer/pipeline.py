@@ -1,9 +1,8 @@
 from abc import abstractmethod
-from typing import Any, Callable, List, Optional
+from typing import Any, Callable, List
 
 from scipy.optimize._optimize import OptimizeResult
-from sklearn.model_selection import KFold, cross_val_score, train_test_split
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.model_selection import StratifiedKFold, train_test_split
 from classifier.abstract_classifier import AbstractClassifier
 from common.abstract_singleton import AbstractSingleton
 import numpy as np
@@ -95,8 +94,6 @@ class AbstractTrainerPipeline(AbstractSingleton):
 
             mean_score = scores.mean()
             
-            Log().info(f"Current [{self.classifier.__class__.__name__}] cross validation score: {mean_score}", self)
-            
             return -mean_score  # Minimize the negative accuracy
             
             #return -self.classifier.score(self.X_validate, self.y_validate)
@@ -113,10 +110,10 @@ class AbstractTrainerPipeline(AbstractSingleton):
             Log().error("Cross validation folds should be at least 2.")
             return np.mean([self.o_invalid_param_penalty])
         
-        kf = KFold(n_splits=cv, shuffle=True, random_state=99)
+        kf = StratifiedKFold(n_splits=cv, shuffle=True, random_state=99)
         scores = []
     
-        for train_idx, val_idx in kf.split(X):
+        for train_idx, val_idx in kf.split(X, y):
             X_train, X_val = X[train_idx], X[val_idx]
             y_train, y_val = y[train_idx], y[val_idx]
     
@@ -133,8 +130,10 @@ class AbstractTrainerPipeline(AbstractSingleton):
             except Exception as e:
                 Log().warning(f"[CV] Skipped fold due to error: {e}", self)
                 return np.mean([self.o_invalid_param_penalty])
-            
-        return np.mean(scores)
+        
+        mean_score = np.mean(scores)
+        Log().info(f"Current [{self.classifier.__class__.__name__}] cross validation score: {mean_score}; Folds : {scores}", self)
+        return mean_score
             
     def _params_list_to_dict(self, params_list : List[Any]) -> dict[str, Any]:
         # Convert to dictionary for ease of use in the classifiers
@@ -168,7 +167,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         # If optimal parameters were found correctly
         if optimal_params != []:
             self._final_train(optimal_params)
-            Log().info()
+            Log().info(f"Score after final training: {self.classifier.score(self.X_test, self.y_test)}")
             timer.start("Predict on all data")
             self._predict_on_all()
             timer.stop()

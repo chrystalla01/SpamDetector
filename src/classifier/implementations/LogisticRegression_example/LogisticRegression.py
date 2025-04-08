@@ -45,4 +45,4 @@ class LogisticRegression_c(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
-    BayesianTrainerPipeline(classifier=LogisticRegression_c(), n_calls=150).train()
+    BayesianTrainerPipeline(classifier=LogisticRegression_c(), invalid_param_penalty = 0.14, n_calls=150).train()
