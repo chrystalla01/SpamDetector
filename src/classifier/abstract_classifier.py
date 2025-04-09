@@ -11,6 +11,8 @@ from src.database.classifier_performance_db_connection import ClassifierPerforma
 
 from typing import Any, Dict, List, Self, TypeVar, Generic
 
+from src.util.debug import Log
+
 T = TypeVar('T', bound='AbstractClassifier')
 
 class AbstractClassifier(ABC, Generic[T]):
@@ -32,6 +34,7 @@ class AbstractClassifier(ABC, Generic[T]):
             raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
 
         self.hyperparameter_space : List[Any] = []
+        self.current_hyperparams = {}
         self._init_hook(*args, **kwargs)
         #self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
 
@@ -121,7 +124,8 @@ class AbstractClassifier(ABC, Generic[T]):
         return self.hyperparameter_space
     
     def _test(self):
-        print(self.__class__.__name__)
+        Log().info(self.__class__.__name__, self)
+        Log().info(str(self.current_hyperparams), self)
 
     def load(self) -> T | None:
         with open(self.serialized_file_path, 'rb') as f:

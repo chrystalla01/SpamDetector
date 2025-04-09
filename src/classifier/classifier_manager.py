@@ -9,11 +9,11 @@ from src.classifier.abstract_classifier import AbstractClassifier
 from src.common.abstract_singleton import AbstractSingleton
 from src.util.debug import Log
 
-import src.classifier.implementations.LogisticRegression.LogisticRegression
+from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
 import os
 import importlib
 import traceback
-import dill as pickle
+import cloudpickle as pickle
 from typing import Dict, Any
 
 class ClassifierManager(AbstractSingleton):

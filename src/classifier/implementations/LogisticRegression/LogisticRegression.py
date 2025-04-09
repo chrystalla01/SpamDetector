@@ -16,7 +16,6 @@ class LogisticRegression(AbstractClassifier):
             Categorical(['liblinear'], name='solver'),
             Integer(4000, 7000, prior='log-uniform', name='max_iter')
         ]
-        self.current_hyperparams = {}
         self.classifier = LogisticRegressionSK(random_state=99) # Make sure to have consistent random state
     
     def _init_hook(self) -> None:

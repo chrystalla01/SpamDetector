@@ -13,11 +13,10 @@ if __name__ == "__main__":
     for name, clf in classifiers.items():
         Log().info(f"Testing classifier: {name}")
         try:
-            clf._test()
             if hasattr(clf, "_test"):
                 clf._test()
                 Log().info(f"{name} test passed")
             else:
                 Log().warning(f"{name} does not have a `_test()` method")
         except Exception as e:
-            Log().error(f"❌ Could not run test for {name}: {e}")
+            Log().error(f"Could not run test for {name}: {e}")
