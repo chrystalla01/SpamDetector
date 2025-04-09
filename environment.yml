@@ -5,10 +5,12 @@ channels:
   - https://repo.anaconda.com/pkgs/main
   - https://repo.anaconda.com/pkgs/r
 dependencies:
-  - python=3.12.9
+  - python=3.11
   - numpy
   - sentence-transformers
   - torch
+  - cloudpickle # Pickle with more object support and fixed classpaths for __main__
+  - skopt # For bayesian optimization
   - torchvision
   - scipy
   - scikit-optimize
@@ -18,6 +20,5 @@ dependencies:
   - pip
   - pip:
       - deslib==0.3.7 # DES library
-      - pickl
       - faiss-cpu
       - vectors

@@ -1,9 +1,10 @@
 
+
 from src.classifier.classifier_manager import ClassifierManager
 from src.util.debug import Log
 
 
-if __name__ == "__main__":
+def test_list_classifiers_not_empty():
     manager = ClassifierManager()
     available = manager.list_classifiers()
     Log().info(f"Available classifiers: {available}")
@@ -15,7 +16,7 @@ if __name__ == "__main__":
         try:
             if hasattr(clf, "_test"):
                 clf._test()
-                Log().info(f"{name} test passed")
+                Log().info(f"{name} test")
             else:
                 Log().warning(f"{name} does not have a `_test()` method")
         except Exception as e:
