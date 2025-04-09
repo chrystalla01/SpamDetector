@@ -48,11 +48,6 @@ class LogisticRegression(AbstractClassifier):
 
 if __name__ == "__main__":
     from src.classifier.trainer.pipeline import BayesianTrainerPipeline
-    from src.classifier.classifier_manager import ClassifierManager
     classifier = LogisticRegression()
-    ## Run first
     BayesianTrainerPipeline(classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
-    ## Comment first and run second
-    #classifier = ClassifierManager().unpickle_classifier(classifier=classifier)
-    #classifier._test()
     
