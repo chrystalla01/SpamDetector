@@ -158,6 +158,7 @@ class BaseDES(BaseDS):
     def _dynamic_selection(self, competences, predictions, probabilities):
         """ Combine models using dynamic ensemble selection. """
         selected_classifiers = self.select(competences)
+        if self.voting == 'hard':
             votes = np.ma.MaskedArray(predictions, ~selected_classifiers)
             votes = sum_votes_per_class(votes, self.n_classes_)
             predicted_proba = votes / votes.sum(axis=1)[:, None]
