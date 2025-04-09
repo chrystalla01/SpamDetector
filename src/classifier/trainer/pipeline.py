@@ -46,6 +46,9 @@ class AbstractTrainerPipeline(AbstractSingleton):
         self._train_test_split()
         timer.stop()
         
+        #Log().info(f"X_all preview : {self.X_all[:5]}")
+        #Log().info(f"y_all preview : {self.y_all[:5]}")
+        
         Log().info("Setup base training pipeline", self)
         
         
@@ -156,7 +159,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         
         # If search space not provided
         if self.search_space == []:
-            Log().error("Hyperparameter search space not provided. Add necessary search space assignment to )", self)
+            Log().error("Hyperparameter search space not provided. Add necessary search space assignment to ", self)
             return None
         
         # Call optimizer
@@ -181,9 +184,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
             Log().error("Ideal hyperparameters were not found correctly. Final training and predictions on all available data will not run.", self)
 
     def _load_training_data(self) -> None:
-        self.X_all, self.y_all_str = self.data_db.get_all_vectors_labels()
-        label_map = {'ham': 0, 'spam': 1}
-        self.y_all = np.array([label_map[label] for label in self.y_all_str])
+        self.X_all, self.y_all = self.data_db.get_all_vectors_labels()
         
     def _train_validate_test_split(self) -> None:
         # Train-test split
@@ -213,7 +214,8 @@ class AbstractTrainerPipeline(AbstractSingleton):
         for x, y in zip(self.X_all, self.y_all):
             x = x.reshape(1, -1)
             result : NDArray[int_] = self.classifier.predict(x)
-            self.classifier.add_prediction_info("Spam" if result[[0]] == 1 else "Ham", "Spam" if y == 1 else "Ham")
+            self.classifier.add_prediction_info(True if result[[0]] == 1 else False, True if y == 1 else False)
+            #Log().info(f"Added: predicted {result[[0]]}, actual {y}")
             
     def optimizer_callback(self, res : OptimizeResult) -> None:
         try:
@@ -234,12 +236,16 @@ class BayesianTrainerPipeline(AbstractTrainerPipeline):
         AbstractTrainerPipeline (_type_): _description_
     """
     
-    def _init_hook(self, classifier : AbstractClassifier[Any], invalid_param_penalty = 0.3, n_calls = 30, n_jobs=6) -> None:
+    def _init_hook(self, classifier : AbstractClassifier[Any], invalid_param_penalty = 0.3, n_calls = 10, n_jobs=6) -> None:
         super()._init_hook(classifier, invalid_param_penalty)
         self.o_random_state = 99
         self.o_n_calls = n_calls
         self.o_callback : Callable[[OptimizeResult], None] = self.optimizer_callback
         self.o_n_jobs = n_jobs
+        
+        if self.o_n_calls < 10:
+            Log().error(f"Optimizer requires at least 10 calls, passed {self.o_n_calls}",self)
+            
         
         Log().info(f"Invalid param penalty : {self.o_invalid_param_penalty}", self)
         Log().info(f"N Calls : {self.o_n_calls}", self)
