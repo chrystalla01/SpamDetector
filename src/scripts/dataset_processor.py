@@ -78,7 +78,7 @@ def embed_emails(sentences, prompt=None) -> np.ndarray:
         if prompt:
             result_array[i] = vectorizer.vectorize(sentence, prompt=prompt)  # Pass the prompt
         else:
-            result_array[i] = vectorizer.vectorize(sentence)  # Default behavior
+            result_array[i] = vectorizer.vectorize(sentence, prompt=prompt)  # Default behavior
 
     timer.stop()
     return result_array

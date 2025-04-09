@@ -13,6 +13,7 @@ dependencies:
   - skopt # For bayesian optimization
   - torchvision
   - scipy
+  - gdown
   - scikit-optimize
   - keras # neural networks and deep learning
   - pytest
