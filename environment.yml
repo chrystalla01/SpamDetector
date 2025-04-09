@@ -11,11 +11,13 @@ dependencies:
   - torch
   - torchvision
   - scipy
+  - gdown
   - scikit-optimize
   - keras # neural networks and deep learning
   - pytest
   - loguru # Logging
   - pip
+  - cloudpickle
   - pip:
       - deslib==0.3.7 # DES library
       - pickl
