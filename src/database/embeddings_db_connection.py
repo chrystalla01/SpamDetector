@@ -1,6 +1,9 @@
 import json
 import os
 from typing import List, Tuple
+
+import gdown
+
 from src.common.abstract_singleton import AbstractSingleton
 import sqlite3
 import numpy as np
@@ -14,7 +17,17 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         current_dir = os.path.dirname(os.path.abspath(__file__))
         data_dir = os.path.join(current_dir, '..', '..', 'data', 'dataset')
         data_dir = os.path.normpath(data_dir)
-        self.connection = sqlite3.connect(data_dir + "/embeddings.sqlite3")
+
+        # Download it
+        db_path = os.path.join(data_dir, 'embeddings.sqlite3')
+        file_id = '1dGZu15dWT6msT7t67NGsYw3B5YNtXHw7'
+
+        if not os.path.exists(db_path) or os.path.getsize(db_path) < 500 * 1024 * 1024:
+            Log().info("Downloading embeddings DB from Google Drive...", self)
+            url = f"https://drive.google.com/uc?id={file_id}"
+            gdown.download(url, db_path, quiet=False)
+
+        self.connection = sqlite3.connect(db_path)
         self.cursor = self.connection.cursor()
         
         self.add_embedding_ps = "INSERT INTO email_embeddings (sentence, embedding, label) VALUES (?, ?, ?)"
