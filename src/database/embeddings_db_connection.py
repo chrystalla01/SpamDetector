@@ -55,13 +55,13 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         vector_list : List[int] = json.loads(self.cursor.fetchone()[2])
         return len(vector_list)
     
-    def get_all_vectors_labels(self) -> Tuple[ntp.NDArray[np.float64], ntp.NDArray[np.str_]]:
+    def get_all_vectors_labels(self) -> Tuple[ntp.NDArray[np.float64], ntp.NDArray[np.int_]]:
         self.cursor.execute(self.get_all_vectors_labels_ps)
         result  = self.cursor.fetchall()
         
         # Separate the vectors and labels columns
         column1:List[float] = [json.loads(row[0]) for row in result]
-        column2: List[str] = [row[1] for row in result]
+        column2: List[int] = [int(row[1]) for row in result]
 
         return np.array(column1), np.array(column2)
 
