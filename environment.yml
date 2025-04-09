@@ -18,7 +18,6 @@ dependencies:
   - pytest
   - loguru # Logging
   - pip
-  - cloudpickle
   - pip:
       - deslib==0.3.7 # DES library
       - faiss-cpu
