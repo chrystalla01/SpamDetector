@@ -10,7 +10,6 @@ dependencies:
   - sentence-transformers
   - torch
   - cloudpickle # Pickle with more object support and fixed classpaths for __main__
-  - skopt # For bayesian optimization
   - torchvision
   - scipy
   - gdown
