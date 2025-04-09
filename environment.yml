@@ -12,7 +12,6 @@ dependencies:
   - cloudpickle # Pickle with more object support and fixed classpaths for __main__
   - torchvision
   - scipy
-  - gdown
   - scikit-optimize
   - keras # neural networks and deep learning
   - pytest

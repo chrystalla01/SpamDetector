@@ -24,7 +24,7 @@ class ClassifierPerformanceDatabaseConnection():
         )''')
         self.connection.commit()
     
-    def add_prediction_info(self, predicted_label : bool, actual_label : bool, predicted_correctly : bool) -> None:
+    def add_prediction_info(self, predicted_label : str, actual_label : str, predicted_correctly : bool) -> None:
         self.cursor.execute('''
         INSERT INTO trained_classifier_performance (predicted_label, actual_label, predicted_correctly) VALUES (?, ?, ?)
         ''', (predicted_label, actual_label, predicted_correctly))

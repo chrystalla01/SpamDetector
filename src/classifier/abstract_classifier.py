@@ -138,7 +138,7 @@ class AbstractClassifier(ABC, Generic[T]):
             pickle.dump(self, f)
         return True
             
-    def add_prediction_info(self, predicted_label : bool, actual_label : bool) -> None:
+    def add_prediction_info(self, predicted_label : str, actual_label : str) -> None:
         self.performance_database_connection.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
         
     def clear_previous_prediction_info(self) -> None:
