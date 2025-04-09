@@ -5,7 +5,6 @@ from numpy.typing import NDArray
 from sklearn.linear_model import LogisticRegression as LogisticRegressionSK
 from src.classifier.abstract_classifier import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
-from src.classifier.trainer.pipeline import BayesianTrainerPipeline
 
 class LogisticRegression(AbstractClassifier):
     
@@ -49,8 +48,12 @@ class LogisticRegression(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
+    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
+    from src.classifier.classifier_manager import ClassifierManager
     classifier = LogisticRegression()
+    ## Run first
     BayesianTrainerPipeline(classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
-    #classifier.load()
+    ## Comment first and run second
+    #classifier = ClassifierManager().unpickle_classifier(classifier=classifier)
     #classifier._test()
     
