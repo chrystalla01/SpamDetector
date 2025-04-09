@@ -139,3 +139,18 @@ class AbstractClassifier(ABC, Generic[T]):
         
     def clear_previous_prediction_info(self) -> None:
         self.performance_database_connection.clear_previous_prediction_info()
+
+    def __getstate__(self):
+        state = self.__dict__.copy()
+        # Remove non-pickleable objects from the state dictionary.
+        if 'performance_database_connection' in state:
+            del state['performance_database_connection']
+        return state
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        # Re-initialize the performance database connection after unpickling.
+        self.performance_database_connection = ClassifierPerformanceDatabaseConnection(
+            self.performance_database_path,
+            self.__class__.__name__ + "_perf"
+        )

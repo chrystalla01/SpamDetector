@@ -173,10 +173,11 @@ class AbstractTrainerPipeline(AbstractSingleton):
             self._predict_on_all()
             timer.stop()
             Log().info("Finished training pipeline", self)
+            self.classifier.save()
+            Log().info("Saved classifier model", self)
         else:
             Log().error("Ideal hyperparameters were not found correctly. Final training and predictions on all available data will not run.", self)
-        
-        
+
     def _load_training_data(self) -> None:
         self.X_all, self.y_all_str = self.data_db.get_all_vectors_labels()
         label_map = {'ham': 0, 'spam': 1}
