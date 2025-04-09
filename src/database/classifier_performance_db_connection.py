@@ -1,5 +1,6 @@
 
 import sqlite3
+from typing import Any, List
 
 
 class ClassifierPerformanceDatabaseConnection():
@@ -35,5 +36,9 @@ class ClassifierPerformanceDatabaseConnection():
         ''')
         self.connection.commit()
         self.create_table() # Recreate table
+
+    def get_datapointID_and_prediction(self) -> List[Any]:
+        self.cursor.execute("SELECT datapoint_id, predicted_label FROM predictions")
+        return self.cursor.fetchall()
         
         

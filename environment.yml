@@ -19,3 +19,5 @@ dependencies:
   - pip:
       - deslib==0.3.7 # DES library
       - pickl
+      - faiss-cpu
+      - vectors

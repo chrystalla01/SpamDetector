@@ -154,3 +154,7 @@ class AbstractClassifier(ABC, Generic[T]):
             self.performance_database_path,
             self.__class__.__name__ + "_perf"
         )
+        
+    def get_prediction_tuples(self) -> List[Any]:
+        id_and_predicts: List[Any] = self.performance_database_connection.get_datapointID_and_prediction()
+        return id_and_predicts

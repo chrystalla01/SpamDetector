@@ -3,6 +3,7 @@ from typing import Any, Callable, List
 
 from scipy.optimize import OptimizeResult
 from sklearn.model_selection import StratifiedKFold, train_test_split
+from src.classifier.classifier_manager import ClassifierManager
 from src.classifier.abstract_classifier import AbstractClassifier
 from src.common.abstract_singleton import AbstractSingleton
 import numpy as np
@@ -173,7 +174,8 @@ class AbstractTrainerPipeline(AbstractSingleton):
             self._predict_on_all()
             timer.stop()
             Log().info("Finished training pipeline", self)
-            self.classifier.save()
+            ClassifierManager().pickle_classifier(self.classifier)
+            #self.classifier.save()
             Log().info("Saved classifier model", self)
         else:
             Log().error("Ideal hyperparameters were not found correctly. Final training and predictions on all available data will not run.", self)

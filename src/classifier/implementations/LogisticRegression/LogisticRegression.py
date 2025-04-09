@@ -2,22 +2,26 @@
 from typing import Any, Dict, List, Self
 from numpy import float64, ndarray, int_
 from numpy.typing import NDArray
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression as LogisticRegressionSK
 from src.classifier.abstract_classifier import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
 from src.classifier.trainer.pipeline import BayesianTrainerPipeline
 
-class LogisticRegression_c(AbstractClassifier):
+class LogisticRegression(AbstractClassifier):
     
-    def _init_hook(self) -> None:
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
         self.hyperparameter_space = [
-            Categorical(['l2'], name='penalty'),
+            Categorical(['l2'], name='penalty'),   
             Real(37, 50, prior='log-uniform', name='C'),
             Categorical(['liblinear'], name='solver'),
             Integer(4000, 7000, prior='log-uniform', name='max_iter')
         ]
         self.current_hyperparams = {}
-        self.classifier = LogisticRegression(random_state=99) # Make sure to have consistent random state
+        self.classifier = LogisticRegressionSK(random_state=99) # Make sure to have consistent random state
+    
+    def _init_hook(self) -> None:
+        pass
     
     def predict(self, x: NDArray[Any]) -> NDArray[int_]:
         y_pred: NDArray[Any] = self.classifier.predict(x)
@@ -45,4 +49,8 @@ class LogisticRegression_c(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
-    BayesianTrainerPipeline(classifier=LogisticRegression_c(), invalid_param_penalty = 0.14, n_calls=150).train()
+    classifier = LogisticRegression()
+    BayesianTrainerPipeline(classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    #classifier.load()
+    #classifier._test()
+    
