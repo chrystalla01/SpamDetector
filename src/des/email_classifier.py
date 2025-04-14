@@ -3,7 +3,7 @@ import faiss
 from deslib.des.knora_e import KNORAE
 from deslib.des.knora_u import KNORAU
 
-from src.database.embeddings_db_connection import EmbeddingsDbConnection
+from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
 from src.des.voting_mechanisms import apply_voting_mechanism
 from src.scripts.dataset_processor import embed_emails
@@ -15,7 +15,7 @@ def load_training_data():
     Returns:
         tuple: (X_train, y_train) the training data and their labels
     """
-    db_connection = EmbeddingsDbConnection()
+    db_connection = EmbeddingsDatabaseConnection()
     train_data = db_connection.get_all_training_embeddings()
     
     if not train_data or len(train_data) == 0:
@@ -89,8 +89,15 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
         dict: Classification result with details
     """
     # Embed the email using the embedder from dataset_processor
-    email_vector = embed_emails([non_embedded_email])[0] 
+    # email_vector = embed_emails([non_embedded_email])[0] 
 
+    def local_embedding(email_input):
+        from sentence_transformers import SentenceTransformer
+        model = SentenceTransformer("all-MiniLM-L6-v2")
+        return model.encode(email_input)
+    
+    email_vector = local_embedding(non_embedded_email)
+ 
     X_train, y_train = load_training_data()
     if X_train is None or y_train is None:
         return {
@@ -154,8 +161,13 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
     final_pred, confidence = apply_voting_mechanism(selected_predictions, voting_mechanism=voting_mechanism)
     
     # Convert numeric prediction to label (idk is this is needed since we already store it in the db numerically)
-    label = "ham" if final_pred == 0 else "spam" if final_pred == 1 else "unknown"
-    
+    if final_pred == 0:
+        label = "ham"
+    elif final_pred == 1:
+        label = 'spam'
+    else:
+        label = "unknown"
+            
     '''
     result = {
         "classification": label,
