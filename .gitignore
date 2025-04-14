@@ -4,3 +4,5 @@
 *__pycache__
 *.log
 data/dataset/embeddings.sqlite3
+.DS_Store
+__pycache__/

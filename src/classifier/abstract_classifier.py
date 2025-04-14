@@ -35,6 +35,7 @@ class AbstractClassifier(ABC, Generic[T]):
 
         self.hyperparameter_space : List[Any] = []
         self.current_hyperparams = {}
+        self.classes_ = np.array([0, 1]) # needed for scikit-learn compatibility (used by DESlib)
         self._init_hook(*args, **kwargs)
         #self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
 
