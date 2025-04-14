@@ -15,13 +15,15 @@ from src.util.debug import Log
 
 T = TypeVar('T', bound='AbstractClassifier')
 
-class AbstractClassifier(ABC, Generic[T]):
+class AbstractClassifier(ABC, BaseEstimator, Generic[T]):
     
     def __new__(cls, *args, **kwargs) -> Self:
         instance = super(AbstractClassifier, cls).__new__(cls)
         return instance
     
     def __init__(self, *args, **kwargs) -> None:
+        BaseEstimator.__init__(self)
+        
         # Get the actual folder of the subclass and create the dir there
         module_file = sys.modules[self.__class__.__module__].__file__
         if module_file is not None:
