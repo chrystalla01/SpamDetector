@@ -24,11 +24,20 @@ class AbstractClassifier(ABC, Generic[T]):
     def __init__(self, *args, **kwargs) -> None:
         # Get the actual folder of the subclass and create the dir there
         module_file = sys.modules[self.__class__.__module__].__file__
-        #concrete_dir = os.path.dirname(os.path.abspath(module_file))
         if module_file is not None:
-            concrete_dir = os.path.dirname(os.path.abspath(module_file))
-            self.serialized_file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
-            self.performance_database_path = os.path.join(concrete_dir, "data")
+            # Get the workspace root (go up from src/classifier/abstract_classifier.py to src)
+            workspace_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+            # Get the relative path of the module from workspace root
+            module_path = os.path.relpath(module_file, workspace_root)
+            # Get the directory containing the module
+            concrete_dir = os.path.dirname(module_path)
+            
+            # Create data directory if it doesn't exist
+            data_dir = os.path.join(workspace_root, concrete_dir, "data")
+            os.makedirs(data_dir, exist_ok=True)
+            
+            self.serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
+            self.performance_database_path = data_dir
             self.performance_database_connection = ClassifierPerformanceDatabaseConnection(self.performance_database_path, self.__class__.__name__ + "_perf")
         else:
             raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
