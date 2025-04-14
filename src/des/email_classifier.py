@@ -16,13 +16,10 @@ def load_training_data():
         tuple: (X_train, y_train) the training data and their labels
     """
     db_connection = EmbeddingsDatabaseConnection()
-    train_data = db_connection.get_all_training_embeddings()
+    X_train, y_train = db_connection.get_all_vectors_labels()
     
-    if not train_data or len(train_data) == 0:
+    if X_train is None or len(X_train) == 0:
         return None, None
-    
-    X_train = np.array([item['embedding'] for item in train_data])
-    y_train = np.array([item['label'] for item in train_data])
     
     return X_train, y_train
 
