@@ -1,9 +1,10 @@
 from typing import Any, Dict, List, Literal, Optional, Self
 from numpy import dtype, float64, ndarray, int_
-import numpy
+import numpy as np
 from numpy.typing import NDArray
+import pandas as pd
 from sklearn import clone
-from sklearn.base import ClassifierMixin
+from sklearn.base import ClassifierMixin, check_array
 from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LogisticRegression as LogisticRegressionSK
 from sympy import Float
@@ -43,20 +44,26 @@ class LogisticRegression(AbstractClassifier):
         # Force-set all params first
         for key, value in params.items():
             setattr(self, key, value)
-        self.current_hyperparams = params # Set current hyperparam dict
-        Log().warning(f"C: {params.get('C')}")
-        Log().warning(f"[BEFORE super().set_params] C in params: {params.get('C')}, type: {type(params.get('C'))}")
+        self._current_hyperparams = params # Set current hyperparam dict
+        #Log().warning(f"C: {params.get('C')}")
+        #Log().warning(f"[BEFORE super().set_params] C in params: {params.get('C')}, type: {type(params.get('C'))}")
         super().set_params(**params) # Set the wrappers hyperparameters (which match the __init__ here)
-        Log().debug(f"Updated hyperparams : {self.current_hyperparams}, C: {self.C}")
+        # Log().debug(f"Updated hyperparams : {self._current_hyperparams}, C: {self.C}")
         return self
     
     def _fit_train_hook(self, X, y) -> Self:
+        X = check_array(X, accept_sparse=True)
+        #if isinstance(X, (np.ndarray, pd.DataFrame)):
+        self.n_features_in_ = X.shape[1]
+        #else:
+        #    raise ValueError("Input must be a NumPy array or a pandas DataFrame.")
+        
         self.model_.fit(X, y)
         return self
     
     def get_params(self, deep: bool = True) -> Dict:
         params = super().get_params(deep=deep)
-        Log().info(f"Returning params : {params}, C: {self.C}")
+        #Log().info(f"Returning params : {params}, C: {self.C}")
         return params
     
     def score(self, X: NDArray[Any], y: NDArray[Any]) -> float:  # type: ignore

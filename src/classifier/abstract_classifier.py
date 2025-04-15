@@ -98,7 +98,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, Generic[T]):
         else:
             raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
 
-        self.current_hyperparams: dict[str, Any] = {}
+        self._current_hyperparams: dict[str, Any] = {}
     
     @abstractmethod
     def score(self, X : NDArray[Any], y : NDArray[Any]) -> float: # type: ignore
@@ -132,7 +132,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, Generic[T]):
     
     def _test(self):
         Log().info(self.__class__.__name__, self)
-        Log().info(str(self.current_hyperparams), self)
+        Log().info(str(self._current_hyperparams), self)
 
     def load(self) -> T | None:
         with open(self._serialized_file_path, 'rb') as f:
