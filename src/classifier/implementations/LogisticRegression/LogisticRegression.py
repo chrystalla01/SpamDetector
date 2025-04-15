@@ -17,7 +17,7 @@ class LogisticRegression(AbstractClassifier):
     def __init__(self, random_state=99, penalty ="l2", C=0.1, solver="lbfgs") -> None:
         self.random_state = random_state
         self.penalty = penalty
-        self.C= C
+        self.C= float(C)
         self.solver = solver
     
     def predict(self, x: NDArray[Any]) -> NDArray[int_]:
@@ -39,8 +39,13 @@ class LogisticRegression(AbstractClassifier):
     def set_params(self: Any, **params) -> Any:
         if getattr(self, "model_", None) is not None:
             self.model_.set_params(**params) # Set wrapped model hyperparams
+            
+        # Force-set all params first
+        for key, value in params.items():
+            setattr(self, key, value)
         self.current_hyperparams = params # Set current hyperparam dict
         Log().warning(f"C: {params.get('C')}")
+        Log().warning(f"[BEFORE super().set_params] C in params: {params.get('C')}, type: {type(params.get('C'))}")
         super().set_params(**params) # Set the wrappers hyperparameters (which match the __init__ here)
         Log().debug(f"Updated hyperparams : {self.current_hyperparams}, C: {self.C}")
         return self

@@ -61,7 +61,6 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, Generic[T]):
         """
         # Make sure to only initialize once if fit is called multiple times
         if getattr(self, "_initialized", False) is not True:
-            self._initialized = False
             self._fit_universal_init_hook()
             self._fit_init_hook()
             self._initialized = True
@@ -93,9 +92,9 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, Generic[T]):
             data_dir = os.path.join(workspace_root, concrete_dir, "data")
             os.makedirs(data_dir, exist_ok=True)
             
-            self.serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
-            self.performance_database_path = data_dir
-            self.performance_database_connection = ClassifierPerformanceDatabaseConnection(self.performance_database_path, self.__class__.__name__ + "_perf")
+            self._serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
+            self._performance_database_path = data_dir
+            self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(self._performance_database_path, self.__class__.__name__ + "_perf")
         else:
             raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
 
@@ -136,30 +135,30 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, Generic[T]):
         Log().info(str(self.current_hyperparams), self)
 
     def load(self) -> T | None:
-        with open(self.serialized_file_path, 'rb') as f:
+        with open(self._serialized_file_path, 'rb') as f:
             classifier_instance = pickle.load(f)
         return classifier_instance
     
     def save(self) -> bool:
-        os.makedirs(os.path.dirname(self.serialized_file_path), exist_ok=True)
-        with open(self.serialized_file_path, 'wb') as f:
+        os.makedirs(os.path.dirname(self._serialized_file_path), exist_ok=True)
+        with open(self._serialized_file_path, 'wb') as f:
             pickle.dump(self, f)
         return True
             
     def add_prediction_info(self, predicted_label : bool, actual_label : bool) -> None:
-        self.performance_database_connection.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
+        self.performance_database_connection_.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
         
     def clear_previous_prediction_info(self) -> None:
-        self.performance_database_connection.clear_previous_prediction_info()
+        self.performance_database_connection_.clear_previous_prediction_info()
 
     def __getstate__(self):
         state = self.__dict__.copy()
         # Remove non-pickleable objects from the state dictionary.
-        if 'performance_database_connection' in state:
-            del state['performance_database_connection']
+        if 'performance_database_connection_' in state:
+            del state['performance_database_connection_']
         return state
 
         
     def get_prediction_tuples(self) -> List[Any]:
-        id_and_predicts: List[Any] = self.performance_database_connection.get_datapointID_and_prediction()
+        id_and_predicts: List[Any] = self.performance_database_connection_.get_datapointID_and_prediction()
         return id_and_predicts
