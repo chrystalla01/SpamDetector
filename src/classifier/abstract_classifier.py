@@ -15,7 +15,7 @@ from src.util.debug import Log
 
 T = TypeVar('T', bound='AbstractClassifier')
 
-class AbstractClassifier(ABC, BaseEstimator, Generic[T]):
+class AbstractClassifier(ABC, BaseEstimator, ClassifierMixin):
     
     def __new__(cls, *args, **kwargs) -> Self:
         instance = super(AbstractClassifier, cls).__new__(cls)
@@ -162,14 +162,6 @@ class AbstractClassifier(ABC, BaseEstimator, Generic[T]):
         if 'performance_database_connection' in state:
             del state['performance_database_connection']
         return state
-
-    def __setstate__(self, state):
-        self.__dict__.update(state)
-        # Re-initialize the performance database connection after unpickling.
-        self.performance_database_connection = ClassifierPerformanceDatabaseConnection(
-            self.performance_database_path,
-            self.__class__.__name__ + "_perf"
-        )
         
     def get_prediction_tuples(self) -> List[Any]:
         id_and_predicts: List[Any] = self.performance_database_connection.get_datapointID_and_prediction()
