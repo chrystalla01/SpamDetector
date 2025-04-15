@@ -1,29 +1,84 @@
 from abc import ABC, abstractmethod
 import numpy as np
-from numpy.typing import NDArray
-from numpy import int_, float64
+import numpy.typing as npt
+from numpy.typing import NDArray, ArrayLike
+from numpy import dtype, int_, float64, ndarray
 import pickle
 import os
 import sys
 
+from pandas import DataFrame
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.utils.multiclass import unique_labels
+from sympy import SparseMatrix
 from src.database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
 
-from typing import Any, Dict, List, Self, TypeVar, Generic
+from typing import Any, List, Optional, Self, TypeVar, Generic
 
 from src.util.debug import Log
 
 T = TypeVar('T', bound='AbstractClassifier')
 
-class AbstractClassifier(ABC, BaseEstimator, ClassifierMixin):
+class AbstractClassifier(ClassifierMixin, BaseEstimator, Generic[T]):
     
-    def __new__(cls, *args, **kwargs) -> Self:
-        instance = super(AbstractClassifier, cls).__new__(cls)
-        return instance
+    #def __new__(cls, *args, **kwargs) -> Self:
+    #    instance = super(AbstractClassifier, cls).__new__(cls)
+    #    return instance
+
+    @abstractmethod
+    def predict(self, x : NDArray[Any]) -> NDArray[int_]:
+        """Predicts a class label for an array of input data
+
+        Args:
+            x (NDArray[Any]): list of datapoints to predict on
+
+        Returns:
+            NDArray[int_]: array with prediction labels
+        """
+        pass
     
-    def __init__(self, *args, **kwargs) -> None:
-        BaseEstimator.__init__(self)
+    @abstractmethod
+    def predict_proba(self, x : NDArray[Any]) -> NDArray[float64]:
+        """Predicts the probabilities of each given datapoint belonging to the available classes
+
+        Args:
+            x (NDArray[Any]): 
+
+        Returns:
+            NDArray[float64]: array containing predicted probabilities for each class seen in training
+        """
+        pass
+    
+    def fit(self, X : NDArray[Any], y : NDArray[Any]) -> Self:
+        """Method to train the classifier on passed in data and labels
         
+        Args:
+            X (NDArray[Any]): array of training data (email vectors)
+            y (NDArray[Any]): array of training data labels (true (spam) and false (ham) values) 
+            
+        Returns:
+            Trained instance of this concrete classifier
+        """
+        # Make sure to only initialize once if fit is called multiple times
+        if getattr(self, "_initialized", False) is not True:
+            self._initialized = False
+            self._fit_universal_init_hook()
+            self._fit_init_hook()
+            self._initialized = True
+        
+        # Discover unique class labels for DESLib
+        self.classes_ = unique_labels(y)
+        return self._fit_train_hook(X, y)
+    
+    @abstractmethod
+    def _fit_train_hook(self, X : NDArray[Any], y : NDArray[Any]) -> Self:
+        pass
+    
+    @abstractmethod
+    def _fit_init_hook(self) -> None:
+        pass
+    
+    def _fit_universal_init_hook(self) -> None:
         # Get the actual folder of the subclass and create the dir there
         module_file = sys.modules[self.__class__.__module__].__file__
         if module_file is not None:
@@ -44,78 +99,22 @@ class AbstractClassifier(ABC, BaseEstimator, ClassifierMixin):
         else:
             raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
 
-        self.hyperparameter_space : List[Any] = []
-        self.current_hyperparams = {}
-        self.classes_ = np.array([0, 1]) # needed for scikit-learn compatibility (used by DESlib)
-        self._init_hook(*args, **kwargs)
-        #self.file_path = os.path.join(concrete_dir, "data", f"{self.__class__.__name__}.pkl")
-
+        self.current_hyperparams: dict[str, Any] = {}
+    
     @abstractmethod
-    def _init_hook(self, *args : Any, **kwargs : Any) -> None:
-        pass
-
-    @abstractmethod
-    def predict(self, x : NDArray[Any]) -> NDArray[int_]:
-        """Predicts a class label for an array of input data
-
-        Args:
-            x (NDArray[Any]): list of datapoints to predict on
-
-        Returns:
-            NDArray[int_]: array with 
-        """
+    def score(self, X : NDArray[Any], y : NDArray[Any]) -> float: # type: ignore
         pass
     
     @abstractmethod
-    def predict_proba(self, x : NDArray[Any]) -> NDArray[float64]:
-        """Predicts the probabilities of each given datapoint belonging to the available classes
-
-        Args:
-            x (NDArray[Any]): 
-
-        Returns:
-            NDArray[float64]: _description_
-        """
+    def set_params(self: T, **params) -> T:
         pass
     
-    @abstractmethod
-    def fit(self, X : NDArray[Any], y : NDArray[Any]) -> T:
-        """Method to train the classifier on passed in data and labels
-        
-        Args:
-            X (NDArray[Any]): array of training data (email vectors)
-            y (NDArray[Any]): array of training data labels (true (spam) and false (ham) values) 
-            
-        Returns:
-            Trained instance of this concrete classifier
-        """
-        pass
-    
-    @abstractmethod
-    def score(self, X : NDArray[Any], y : NDArray[Any]) -> float:
-        """Scores (or tests) a classifier on passed in labeled data and returns a score based on classifier performance metrics
-
-        Args:
-            X (np.ndarray): array of data to score/test on
-            y (np.ndarray): array of labels to score/test on
-
-        Returns:
-            float: classification score as float
-        """
-        pass
-    
-    @abstractmethod
-    def update_hyperparameters(self, hyperparameters : dict[str, Any]) -> None:
+    #@abstractmethod
+    def _set_params_hook(self, hyperparameters : dict[str, Any]) -> None:
         """Upates the underlying classifiers hyperparameters however the underlying model allows. The model should also be 
 
         Args:
             hyperparameters (List[Any]): dictionary of hyperparameters where the keys correspond to the 'name' parameter in the search space definition.
-        """
-        pass
-    
-    @abstractmethod
-    def get_hyperparameters(self) -> dict[str, Any]:
-        """Gets the current hyperparameters if the underlying classifier
         """
         pass
     
@@ -131,9 +130,6 @@ class AbstractClassifier(ABC, BaseEstimator, ClassifierMixin):
             float: penalty to apply, in range (0:pos inf]. Lower number -> higher penalty
         """
         pass
-    
-    def get_hyperparameter_space(self) -> List[Any]:
-        return self.hyperparameter_space
     
     def _test(self):
         Log().info(self.__class__.__name__, self)
@@ -162,6 +158,7 @@ class AbstractClassifier(ABC, BaseEstimator, ClassifierMixin):
         if 'performance_database_connection' in state:
             del state['performance_database_connection']
         return state
+
         
     def get_prediction_tuples(self) -> List[Any]:
         id_and_predicts: List[Any] = self.performance_database_connection.get_datapointID_and_prediction()

@@ -35,7 +35,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         self.X_test : ntp.NDArray[np.float64]
         self.y_test : ntp.NDArray[np.int8]
         self.classifier : AbstractClassifier[Any]
-        self.search_space : List[Any] = []
+        self.search_space : List[Any] | None = []
         self.log_optimizer_every_n_steps = 5
         self.o_invalid_param_penalty : float = invalid_param_penalty
         
@@ -82,7 +82,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
                 return -hook_penalty
             
             # Update hyperparams
-            self.classifier.update_hyperparameters(param_dict)
+            self.classifier.set_params(**param_dict)
             
             # Fit on new params
             #self.classifier.fit(self.X_train, self.y_train)
@@ -123,7 +123,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
     
             model = classifier.__class__()
             try:
-                model.update_hyperparameters(classifier.get_hyperparameters())
+                model.set_params(**classifier.get_params())
             except:
                 return np.mean([self.o_invalid_param_penalty])
             
@@ -142,8 +142,12 @@ class AbstractTrainerPipeline(AbstractSingleton):
             
     def _params_list_to_dict(self, params_list : List[Any]) -> dict[str, Any]:
         # Convert to dictionary for ease of use in the classifiers
-        param_names: List[str] = [space.name for space in self.search_space]
-        return  dict(zip(param_names, params_list))
+        if self.search_space is not None:
+            param_names: List[str] = [space.name for space in self.search_space]
+            return  dict(zip(param_names, params_list))
+        else :
+            Log().debug("Search space is none; Can't retrieve search space parameter names for convertion to dictionary", self)
+            return {}
     
     
     def train(self) -> None:
@@ -155,7 +159,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
             Log().error("Classifier not provided ", self)
             return None
         
-        self.search_space = self.classifier.get_hyperparameter_space()
+        self.search_space = self.classifier.hyperparameter_space
         
         # If search space not provided
         if self.search_space == []:
@@ -204,7 +208,7 @@ class AbstractTrainerPipeline(AbstractSingleton):
         )
     
     def _final_train(self, final_hyperparameters : List[Any]) -> None:
-        self.classifier.update_hyperparameters(self._params_list_to_dict(final_hyperparameters))
+        self.classifier.set_params(**self._params_list_to_dict(final_hyperparameters))
         self.classifier.fit(self.X_train, self.y_train)
         # self.classifier.score(self.X_validate, self.y_validate)
         
