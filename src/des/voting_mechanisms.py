@@ -1,8 +1,6 @@
 import numpy as np
 from deslib.des.des_p import DESP
 from deslib.util import sum_votes_per_class
-from sklearn.cluster import KMeans
-from sklearn.ensemble import RandomForestClassifier
 
 
 def hard_vote(predictions):
@@ -58,92 +56,20 @@ def soft_vote(predictions):
     
     return final_prediction, confidence
 
+#TODO: implement cluster and meta voting
 def cluster_vote(predictions):
-    """
-    Apply cluster voting to combine predictions.
-    Groups classifiers into clusters and lets each cluster vote as a unit.
-    
-    Args:
-        predictions: List of probability predictions for each class
-                    Each prediction should be [p(class0), p(class1)]
-        
-    Returns:
-        tuple: (final_prediction, confidence)
-    """
-    predictions = np.array(predictions)
-    
-    if predictions.ndim == 1:
-        predictions = predictions.reshape(1, -1)
-    
-    # Determine number of clusters (use sqrt of number of classifiers)
-    n_clusters = int(np.sqrt(len(predictions)))
-    if n_clusters < 2:
-        n_clusters = 2
-    
-    # Cluster the predictions
-    kmeans = KMeans(n_clusters=n_clusters, random_state=42)
-    clusters = kmeans.fit_predict(predictions)
-    
-    # Get cluster votes
-    cluster_votes = []
-    for cluster_id in range(n_clusters):
-        cluster_predictions = predictions[clusters == cluster_id]
-        if len(cluster_predictions) > 0:
-            # Each cluster votes based on majority of its members
-            cluster_vote = np.argmax(np.bincount(np.argmax(cluster_predictions, axis=1)))
-            cluster_votes.append(cluster_vote)
-    
-    # Final vote is majority of clusters
-    votes = np.bincount(cluster_votes, minlength=2)
-    final_prediction = np.argmax(votes)
-    confidence = np.max(votes) / np.sum(votes)
-    
-    return final_prediction, confidence
+    pass
 
-def meta_vote(predictions, meta_classifier=None):
-    """
-    Apply meta voting to combine predictions.
-    Uses a meta-classifier to weight the predictions of base classifiers.
-    
-    Args:
-        predictions: List of probability predictions for each class
-                    Each prediction should be [p(class0), p(class1)]
-        meta_classifier: Pre-trained meta-classifier. If None, a new one is created.
-        
-    Returns:
-        tuple: (final_prediction, confidence)
-    """
-    predictions = np.array(predictions)
-    
-    if predictions.ndim == 1:
-        predictions = predictions.reshape(1, -1)
-    
-    # If no meta-classifier provided, create a new one
-    if meta_classifier is None:
-        meta_classifier = RandomForestClassifier(n_estimators=100, random_state=42)
-    
-    # Get hard predictions for each classifier
-    hard_predictions = np.argmax(predictions, axis=1)
-    
-    # Count votes for each class
-    votes = np.zeros(2)  # Assuming binary classification
-    for pred in hard_predictions:
-        votes[pred] += 1
-    
-    # Get final prediction and confidence
-    final_prediction = np.argmax(votes)
-    confidence = np.max(votes) / np.sum(votes)
-    
-    return final_prediction, confidence
+def meta_vote(predictions):
+    pass
 
-def apply_voting_mechanism(predictions, voting_mechanism='hard_vote', meta_classifier=None):
+def apply_voting_mechanism(predictions, voting_mechanism='hard_vote'):
     """
     Apply a specified voting mechanism to combine predictions.
     
     Args:
         predictions: List of predictions from classifiers
-        voting_mechanism: The voting mechanism to use ('hard_vote', 'soft_vote', 'cluster_vote', 'meta_vote')
-        meta_classifier: Pre-trained meta-classifier for meta voting (optional)
+        voting_mechanism: The voting mechanism we plan to use ('hard_vote', 'soft_vote', 'cluster_vote', 'meta_vote')
         
     Returns:
         tuple: (final_prediction, confidence)
@@ -155,6 +81,6 @@ def apply_voting_mechanism(predictions, voting_mechanism='hard_vote', meta_class
     elif voting_mechanism == 'cluster_vote':
         return cluster_vote(predictions)
     elif voting_mechanism == 'meta_vote':
-        return meta_vote(predictions, meta_classifier)
+        return meta_vote(predictions)
     else:
         raise ValueError(f"Invalid voting mechanism: {voting_mechanism}")

@@ -9,7 +9,7 @@ import numpy.typing as ntp
 from sklearn.model_selection import StratifiedKFold, train_test_split
 
 
-from classifier.base import AbstractClassifier
+from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.util.debug import Log, Timer

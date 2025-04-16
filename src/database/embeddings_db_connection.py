@@ -69,6 +69,8 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         # Separate the vectors and labels columns
         column1:List[float] = [json.loads(row[0]) for row in result]
         column2: List[int] = [int(row[1]) for row in result]
+        
+        Log().debug(f"Data preview : {column1[:3]}; {column2[:3]}")
 
         return np.array(column1), np.array(column2)
     

@@ -11,6 +11,7 @@ from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
 from src.des.voting_mechanisms import apply_voting_mechanism
 from src.scripts.dataset_processor import embed_emails
+from src.des.faiss_index_manager import FaissIndexManager
 
 def load_training_data():
     """
@@ -20,12 +21,8 @@ def load_training_data():
         tuple: (X_train, y_train) the training data and their labels
     """
     db_connection = EmbeddingsDatabaseConnection()
-    X_train, y_train = db_connection.get_all_vectors_labels()
     
-    if X_train is None or len(X_train) == 0:
-        return None, None
-    
-    return X_train, y_train
+    return db_connection.get_all_vectors_labels()
 
 def load_classifiers():
     """
@@ -38,31 +35,7 @@ def load_classifiers():
     classifiers = cm.get_all_classifiers()
     return classifiers
 
-def create_faiss_index(X_train):
-    """
-    Create a FAISS index for nearest neighbor search for all training data
-    
-    Args:
-        X_train: Training feature vectors
-        
-    Returns:
-        faiss.Index: Configured FAISS index
-    """
-    # We need the dimension of the training data to create the FAISS index
-    dimension = X_train.shape[1]
-    
-    # Creates Euclidean distance index
-    index = faiss.IndexFlatL2(dimension)
-    
-    index.add(X_train.astype(np.float32))
-    
-    return index
-
-
 def nearest_oracle_selector(X_train, y_train, email_vector, knora_version, k):
-
-    #TODO enter additional knora versions here
-
     if knora_version == 'knora-e':
         kne = KNORAE(pool_classifiers=load_classifiers(), k=k)
         kne.fit(X_train, y_train)
@@ -74,9 +47,7 @@ def nearest_oracle_selector(X_train, y_train, email_vector, knora_version, k):
     else:
         raise ValueError(f"Invalid KNORA version: {knora_version}")
 
-
 def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_version='knora-e'):
-    # !! k is the number of nearest neighbors to consider for DES. Default can be changed here or function call
     """
     Classify an email as spam or ham using Dynamic Ensemble Selection with FAISS
     
@@ -114,11 +85,15 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
     if not isinstance(email_vector, np.ndarray):
         email_vector = np.array(email_vector)
     
-    # If the email vector is a 1D array, reshape it to a 2D array
     if email_vector.ndim == 1:
         email_vector = email_vector.reshape(1, -1)
     
-    faiss_index = create_faiss_index(X_train)
+    index_manager = FaissIndexManager()
+    
+    try:
+        index_manager.load_index()
+    except FileNotFoundError:
+        index_manager.create_index(X_train)
     
     # Get the appropriate KNORA selector based on the inputted version
     try:
@@ -130,18 +105,13 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
             "error": str(e)
         }
     
-    # Function that returns the k-nearest neighbors for a given query using FAISS
-    def faiss_kneighbors(query, n_neighbors):
-        distances, indices = faiss_index.search(query.astype(np.float32), n_neighbors)
-        return distances, indices
-    
     # Override the k-neighbors function with FAISS results
-    knora_selector._get_region_competence = lambda query: faiss_kneighbors(query, knora_selector.k)
+    knora_selector._get_region_competence = lambda query: index_manager.search(query, knora_selector.k)
     
     # Selects classifiers for the specific email
     selected_indices = knora_selector.select(email_vector)
     
-    # !! we use all classifiers if no DES was selected
+    # Use all classifiers if no DES was selected
     if len(selected_indices) == 0:
         selected_indices = list(range(len(classifiers)))
     
@@ -156,21 +126,10 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
     
     final_pred, confidence = apply_voting_mechanism(selected_predictions, voting_mechanism=voting_mechanism)
     
-    # Convert numeric prediction to label (idk is this is needed since we already store it in the db numerically)
+    # Convert numeric prediction to label
     if final_pred == 0:
         label = "ham"
     elif final_pred == 1:
         label = 'spam'
             
-    '''
-    result = {
-        "classification": label,
-        "confidence": confidence,
-        "total_classifiers": len(classifiers),
-        "selected_classifiers": len(selected_indices),
-        "des_method": knora_version.upper()
-    }
-
-    '''
-    
     return label

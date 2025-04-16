@@ -1,10 +1,12 @@
 from typing import Any, Dict, List, Literal, Optional, Self
 from numpy import dtype, float64, ndarray, int_
 import numpy as np
+import os
 from numpy.typing import NDArray
 import pandas as pd
 from sklearn import clone
-from sklearn.base import ClassifierMixin, check_X_y, check_array
+from sklearn.base import ClassifierMixin
+from sklearn.utils.validation import check_X_y, check_array
 from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LogisticRegression as LogisticRegressionSK
 from sympy import Float
@@ -18,7 +20,7 @@ class LogisticRegression(AbstractClassifier):
     def __init__(self, random_state=99, penalty ="l2", C=0.1, solver="lbfgs", max_iter=100) -> None: # Include all the hyperparams you're setting and want to optimize
         self.random_state = random_state
         self.penalty = penalty
-        self.C= float(C) # Need to convert to float for edge sklearn test cases
+        self.C= C # Need to convert to float for edge sklearn test cases
         self.solver = solver
         self.max_iter = max_iter
     

@@ -3,7 +3,7 @@ from typing import Any, List
 
 from scipy.optimize import OptimizeResult
 from src.classifier.trainer.base import OptimizerPipelineMixin, VectorDataMixin
-from classifier.base import AbstractClassifier
+from src.classifier.base import AbstractClassifier
 
 from src.util.debug import Log
 

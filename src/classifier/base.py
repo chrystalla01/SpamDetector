@@ -5,10 +5,10 @@ import pickle
 import os
 import sys
 
-from sklearn.base import BaseEstimator, ClassifierMixin, check_X_y, check_array, check_is_fitted
+from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.utils.validation import check_X_y, check_array, check_is_fitted
 from sklearn.utils.multiclass import unique_labels
 from src.database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
-
 from typing import Any, Dict, List, Self, TypeVar, Generic
 
 from src.util.debug import Log
@@ -185,7 +185,8 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         return state
     
     def __setstate__(self, state) -> None:
-        return super().__setstate__(state) # TODO add database connection init here
+        self._init_db_connection()
+        return super().__setstate__(state)
 
     def get_prediction_tuples(self) -> List[Any]:
         self._init_db_connection()

@@ -52,6 +52,7 @@ class ClassifierManager(AbstractSingleton):
         """
         Returns a classifier instance by name. Loads from pickle if available.
         """
+        
         if name in self.classifiers:
             return self.classifiers[name]
 
@@ -63,6 +64,7 @@ class ClassifierManager(AbstractSingleton):
             classifier_cls : Any = getattr(module, name)
 
             instance = classifier_cls()
+            instance._init_db_connection()
 
             # Load from pickle if available
             if os.path.exists(instance._serialized_file_path):
