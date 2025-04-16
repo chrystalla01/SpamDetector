@@ -76,9 +76,9 @@ def embed_emails(sentences, prompt=None) -> np.ndarray:
     timer.start("SBERT Embedding")
     for i, sentence in enumerate(sentences):
         if prompt:
-            result_array[i] = vectorizer.vectorize(sentence, prompt=prompt)  # Pass the prompt
+            result_array[i] = vectorizer.vectorize(sentence)  # Pass the prompt
         else:
-            result_array[i] = vectorizer.vectorize(sentence, prompt=prompt)  # Default behavior
+            result_array[i] = vectorizer.vectorize(sentence)  # Default behavior
 
     timer.stop()
     return result_array

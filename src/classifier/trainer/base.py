@@ -1,0 +1,250 @@
+
+
+from abc import ABC, abstractmethod
+from typing import Any, List
+
+import numpy as np
+from numpy import floating, int_
+import numpy.typing as ntp
+from sklearn.model_selection import StratifiedKFold, train_test_split
+
+
+from classifier.base import AbstractClassifier
+from src.classifier.classifier_manager import ClassifierManager
+from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from src.util.debug import Log, Timer
+from sklearn.utils.estimator_checks import check_estimator
+
+class AbstractPipeline(ABC):
+    
+    def __init__(self) -> None:
+        self.classifier: AbstractClassifier[Any] = getattr(self, 'classifier')
+        super().__init__()
+    
+    
+    def train(self) -> None:
+        
+        if self.classifier == None:
+            Log().error("Classifier not provided ", self)
+            return
+        
+        # First, check if passed classifier is estimator
+        try: 
+            check_estimator(self.classifier)
+            Log().info("Classifier successfully passed scikit-learn estimator check")
+        except Exception as e:
+            Log().error(f"Passed in classifier fails scikit-learn estimator test, training won't continue: {e.with_traceback}")
+            return
+        
+        # Call custom training logic hook
+        self._train()
+        
+        # Test classifier
+        Log().info(f"Final test score: {self.classifier.score(getattr(self, 'X_test'), getattr(self, 'y_test'))}", self)
+        
+        # Predict on all and save performance into db
+        timer = Timer()
+        timer.start("Predict on all")
+        self._predict_on_all()
+        timer.stop()
+        
+        # Pickle classifier and exit
+        ClassifierManager().pickle_classifier(self.classifier)
+        Log().info("Finished training pipeline", self)
+        
+        # TODO add a check here to load from pickle, and check if everything matches from loaded state, then exit
+    
+    @abstractmethod
+    def _train(self) -> None:
+        """Do any custom training logic - like an optimizer or skip optimizer entirely
+        """
+        pass
+    
+    def _predict_on_all(self) -> None:
+        # Drops existing table
+        self.classifier.clear_previous_prediction_info()
+        
+        X_all, y_all = getattr(self, "X_all"), getattr(self, "y_all")
+        
+        # Predict for each datapoint ant write to database (maintains original data order from embedding db)
+        for x, y in zip(X_all, y_all):
+            x = x.reshape(1, -1)
+            result : ntp.NDArray[int_] = self.classifier.predict(x)
+            self.classifier.add_prediction_info(True if result[[0]] == 1 else False, True if y == 1 else False)
+
+        
+class AbstractDataLoader(ABC):
+    
+    def __init__(self) -> None:
+        self._data_db = EmbeddingsDatabaseConnection()
+        super().__init__()
+    
+    #def _train_validate_test_split(self, X : ntp.NDArray[Any], y : ntp.NDArray[Any]) -> tuple[np.ndarray[Any], np.ndarray[Any]]:
+    #    
+    #    # Train-test split
+    #    X_train, X_test, y_train, y_test = train_test_split(
+    #        self.X_all, self.y_all, random_state=99, shuffle=True, train_size=0.8
+    #    )
+    #    
+    #    # Split train data from previous split into train-validate sets
+    #    X_train, self.X_validate, self.y_train, self.y_validate = train_test_split(
+    #        X_train, self.y_train, random_state = 99, shuffle=True, train_size=0.8
+    #    )
+        
+    def _train_test_split(self, X : ntp.NDArray[Any], y : ntp.NDArray[Any]) -> tuple[ntp.NDArray[Any], ntp.NDArray[Any], ntp.NDArray[Any], ntp.NDArray[Any]]:
+        # Train-test split
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, random_state=99, shuffle=True, train_size=0.8
+        )
+        return X_train, X_test, y_train, y_test
+        
+    
+        
+class VectorDataMixin(AbstractDataLoader):
+    
+    def __init__(self) -> None:
+        super().__init__()
+        timer = Timer()  
+        timer.start("Data loading")
+        self.X_all, self.y_all = self._data_db.get_all_vectors_labels()
+        self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+        Log().info(f"X data preview: {self.X_all[:5]}")
+        Log().info(f"y data preview: {self.y_all[:5]}")
+        timer.stop()
+
+
+class TextDataMixin(AbstractDataLoader): # TODO fix this, currently causes memory exception as string data takes up too much space
+    
+    def __init__(self) -> None:
+        super().__init__()
+        timer = Timer()  
+        timer.start("Data loading")
+        self.X_all, self.y_all = self._data_db.get_all_strings_labels()
+        self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+        Log().info(f"X data preview: {self.X_all[:5]}")
+        Log().info(f"y data preview: {self.y_all[:5]}")
+        timer.stop()
+
+class OptimizerMixin(ABC):
+    
+    def __init__(self) -> None:
+        self._invalid_param_penalty = getattr(self, '_o_invalid_param_penalty')
+        self._classifier : AbstractClassifier[Any] = getattr(self, "classifier")
+        self._search_space : List[Any] = getattr(self, "_o_hyperparameter_space")
+        self._param_keys : List[str] = [_space.name for _space in self._search_space]
+        super().__init__()
+    
+    @abstractmethod
+    def optimize(self) -> List[Any]:
+        """The method implementing a specific optimizer
+
+        Returns:
+            List[Any]: optimal parameter list
+        """
+        pass
+    
+    def optimizer_objective(self, params : List[Any]) -> float:
+        """_summary_
+        Args:
+            params (List[Any]): the list of classifier hyperparameters which will be used 
+        Returns:
+            float: optimizer objective value as (negative) float
+        """
+        try:
+            # Convert to dictionary for ease of use in the classifiers
+            param_dict: dict[str, Any] = _params_list_to_dict(self._param_keys, params)
+            
+            
+            # Get custom penalty for invalid hyperparameter combinations
+            hook_penalty: float | None = self._classifier._optimizer(param_dict)
+            
+            if hook_penalty != None:
+                return -hook_penalty
+            
+            # Update hyperparams
+            self._classifier.set_params(**param_dict)
+            
+            # Do cross validation
+            scores: floating[Any] = self._cross_val_score(
+                classifier=self._classifier,
+                X=getattr(self, "X_train"),
+                y=getattr(self, "y_train"),
+                cv=5  # e.g., 5-fold CV
+            )
+            mean_score = scores.mean() # Get mean of cross-validation scores
+            
+            return -mean_score  # Minimize the negative accuracy
+        
+        except ValueError:
+            Log().warning(f"Invalid hyperparameters {params}, will be ignored.", self)
+            return -self._invalid_param_penalty # Returns default penalty of -10 if c
+        except Exception as e:
+            Log().warning(f"Miscallenious exception when training classifier : {e}", self)
+            return -self._invalid_param_penalty
+
+
+    def _cross_val_score(self, classifier : AbstractClassifier[Any], X, y, cv=5) -> floating[Any]:
+        if cv < 2:
+            Log().error("Cross validation folds should be at least 2.")
+            return np.mean([self._invalid_param_penalty])
+        
+        kf = StratifiedKFold(n_splits=cv, shuffle=True, random_state=99)
+        scores = []
+    
+        for train_idx, val_idx in kf.split(X, y):
+            X_train, X_val = X[train_idx], X[val_idx]
+            y_train, y_val = y[train_idx], y[val_idx]
+    
+            model = classifier
+            try:
+                model.set_params(**classifier.get_params())
+            except:
+                return np.mean([self._invalid_param_penalty])
+            
+            try:
+                model.fit(X_train, y_train)
+                score = model.score(X_val, y_val)
+                scores.append(score)
+            except Exception as e:
+                Log().warning(f"[CV] Skipped fold due to error: {e}", self)
+                return np.mean([self._invalid_param_penalty])
+            
+        mean_score = np.mean(scores)
+
+        Log().info(f"Current [{self._classifier.__class__.__name__}] cross validation score: {mean_score}; Folds : {scores}", self)
+        return mean_score
+    
+class OptimizerPipelineMixin(AbstractPipeline, OptimizerMixin):
+    
+    def __init__(self) -> None:
+        super().__init__()
+    
+    def _final_train(self, final_hyperparameters : List[Any]) -> None:
+        self.classifier.set_params(**_params_list_to_dict(getattr(self, "_param_keys"), final_hyperparameters))
+        self.classifier.fit(getattr(self, "X_train"), getattr(self, "y_train"))
+    
+    # Force method inherited from OptimizerMixin onto class implementing this mixin
+    @abstractmethod
+    def optimize(self) -> List[Any]:
+        pass
+    
+    def _train(self) -> None:
+        # Optimize
+        timer = Timer()
+        timer.start("Optimizer")
+        ideal_params = self.optimize()
+        timer.stop()
+        
+        if ideal_params is []:
+            raise ValueError("Invalid value received after optimization: optimal hyperparameter list is empty")
+        
+        # Do final training with best params
+        self._final_train(ideal_params)
+        
+        # Will predict on all outside of hook
+    
+    
+
+def _params_list_to_dict(keys : List[str], params_list : List[Any]) -> dict[str, Any]:
+    # Convert to dictionary for compliance with scikit learn estimator API
+    return dict(zip(keys, params_list))
