@@ -1,3 +1,7 @@
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
+
 import numpy as np
 import faiss
 from deslib.des.knora_e import KNORAE
@@ -85,15 +89,10 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
     Returns:
         dict: Classification result with details
     """
-    # Embed the email using the embedder from dataset_processor
-    # email_vector = embed_emails([non_embedded_email])[0] 
-
-    def local_embedding(email_input):
-        from sentence_transformers import SentenceTransformer
-        model = SentenceTransformer("all-MiniLM-L6-v2")
-        return model.encode(email_input)
-    
-    email_vector = local_embedding(non_embedded_email)
+    # Embed the email using the embedder from vectorizers.py
+    from src.vectorizer.vectorizers import SBertEmbedder
+    vectorizer = SBertEmbedder()
+    email_vector = vectorizer.vectorize(non_embedded_email)
  
     X_train, y_train = load_training_data()
     if X_train is None or y_train is None:
@@ -162,8 +161,6 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
         label = "ham"
     elif final_pred == 1:
         label = 'spam'
-    else:
-        label = "unknown"
             
     '''
     result = {

@@ -179,9 +179,13 @@ class BaseDES(BaseDS):
                                             competences,
                                             np.arange(self.n_classes_))
             predicted_proba = w_votes / w_votes.sum(axis=1)[:, None]
-        else:
+        elif self.voting == 'soft':
             predicted_proba = aggregate_proba_ensemble_weighted(
                 probabilities, competences)
+        elif self.voting == 'cluster':
+            pass
+        elif self.voting == 'meta':
+            pass
         return predicted_proba
 
     def _hybrid(self, competences, predictions, probabilities):
@@ -225,9 +229,9 @@ class BaseDES(BaseDS):
                 ' "mode" should be one of these options '
                 '{selection, hybrid, weighting}')
 
-        if self.voting not in ['soft', 'hard']:
+        if self.voting not in ['soft', 'hard', 'cluster', 'meta']:
             raise ValueError('Invalid value for parameter "voting".'
                              ' "voting" should be one of these options '
-                             '{selection, hybrid, weighting}')
+                             '{soft, hard, cluster, meta}')
         if self.voting == 'soft':
             self._check_predict_proba()
