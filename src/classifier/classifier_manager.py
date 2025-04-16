@@ -5,7 +5,7 @@ import pickle
 from types import ModuleType
 from typing import Any, Dict, List
 #from src.classifier.implementations.LogisticRegression.logistic_regression import LogisticRegression
-from src.classifier.abstract_classifier import AbstractClassifier
+from src.classifier.base import AbstractClassifier
 from src.common.abstract_singleton import AbstractSingleton
 from src.util.debug import Log
 
@@ -65,7 +65,7 @@ class ClassifierManager(AbstractSingleton):
             instance = classifier_cls()
 
             # Load from pickle if available
-            if os.path.exists(instance.serialized_file_path):
+            if os.path.exists(instance._serialized_file_path):
                 instance : AbstractClassifier[Any] = self.unpickle_classifier(instance)
             else:
                 Log().info(f"No pickle found for '{name}', using fresh instance.", self)
@@ -92,8 +92,8 @@ class ClassifierManager(AbstractSingleton):
 
     
     def pickle_classifier(self, classifier: AbstractClassifier) -> None:
-        os.makedirs(os.path.dirname(classifier.serialized_file_path), exist_ok=True)
-        with open(classifier.serialized_file_path, 'wb') as f:
+        os.makedirs(os.path.dirname(classifier._serialized_file_path), exist_ok=True)
+        with open(classifier._serialized_file_path, 'wb') as f:
             pickle.dump(classifier, f)
         Log().info(f"Pickled classifier: {classifier.__class__.__name__}", self)
 
@@ -102,7 +102,7 @@ class ClassifierManager(AbstractSingleton):
         module_name = classifier.__class__.__module__
         importlib.import_module(module_name)
 
-        with open(classifier.serialized_file_path, 'rb') as f:
+        with open(classifier._serialized_file_path, 'rb') as f:
             classifier_instance = pickle.load(f)
         return classifier_instance
 

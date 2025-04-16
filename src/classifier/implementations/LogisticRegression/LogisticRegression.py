@@ -4,72 +4,48 @@ import numpy as np
 from numpy.typing import NDArray
 import pandas as pd
 from sklearn import clone
-from sklearn.base import ClassifierMixin, check_array
+from sklearn.base import ClassifierMixin, check_X_y, check_array
 from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LogisticRegression as LogisticRegressionSK
 from sympy import Float
-from src.classifier.abstract_classifier import AbstractClassifier
+from src.classifier.base import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
 
 from src.util.debug import Log
 
 class LogisticRegression(AbstractClassifier):
     
-    def __init__(self, random_state=99, penalty ="l2", C=0.1, solver="lbfgs") -> None:
+    def __init__(self, random_state=99, penalty ="l2", C=0.1, solver="lbfgs", max_iter=100) -> None: # Include all the hyperparams you're setting and want to optimize
         self.random_state = random_state
         self.penalty = penalty
-        self.C= float(C)
+        self.C= float(C) # Need to convert to float for edge sklearn test cases
         self.solver = solver
+        self.max_iter = max_iter
     
-    def predict(self, x: NDArray[Any]) -> NDArray[int_]:
-        if getattr(self, "model_", None) is not None:
-            return self.model_.predict(x)
-        else:
-            raise NotFittedError()
-    
-    def predict_proba(self, x: NDArray[Any]) -> NDArray[float64]:
-        if getattr(self, "model_", None) is not None:
-            return self.model_.predict_proba(x)
-        else:
-            raise NotFittedError()
-    
-    def _fit_init_hook(self) -> None:
-        c_ = self.C
-        self.model_ = LogisticRegressionSK(random_state=self.random_state, penalty=self.penalty, C=c_, solver=self.solver) # Make sure to have consistent random state
+    def _predict(self, X: NDArray[Any]) -> NDArray[int_]:
+        return self.model_.predict(X)
         
-    def set_params(self: Any, **params) -> Any:
+    def _predict_proba(self, X: NDArray[Any]) -> NDArray[float64]:
+        return self.model_.predict_proba(X)
+    
+    def _fit_init(self) -> None:
+        # Instantiate model (have to use model_)
+        self.model_ = LogisticRegressionSK(random_state=self.random_state, penalty=self.penalty, C=self.C, solver=self.solver) # type: ignore
+        
+    def _set_params(self: Any, **params) -> Any:
+        # If model has been initialized (since thats what you're setting the params for)
         if getattr(self, "model_", None) is not None:
-            self.model_.set_params(**params) # Set wrapped model hyperparams
-            
-        # Force-set all params first
-        for key, value in params.items():
-            setattr(self, key, value)
-        self._current_hyperparams = params # Set current hyperparam dict
-        #Log().warning(f"C: {params.get('C')}")
-        #Log().warning(f"[BEFORE super().set_params] C in params: {params.get('C')}, type: {type(params.get('C'))}")
-        super().set_params(**params) # Set the wrappers hyperparameters (which match the __init__ here)
-        # Log().debug(f"Updated hyperparams : {self._current_hyperparams}, C: {self.C}")
+            self.model_.set_params(**params) # Set wrapped model hyperparams 
         return self
     
-    def _fit_train_hook(self, X, y) -> Self:
-        X = check_array(X, accept_sparse=True)
-        #if isinstance(X, (np.ndarray, pd.DataFrame)):
-        self.n_features_in_ = X.shape[1]
-        #else:
-        #    raise ValueError("Input must be a NumPy array or a pandas DataFrame.")
-        
+    def _fit_train(self, X, y) -> Self:
         self.model_.fit(X, y)
         return self
     
-    def get_params(self, deep: bool = True) -> Dict:
-        params = super().get_params(deep=deep)
-        #Log().info(f"Returning params : {params}, C: {self.C}")
-        return params
+    def score(self, X: NDArray[Any], y: NDArray[Any]) -> float:  
+        return float(self.model_.score(X, y)) # Return accuracy
     
-    def score(self, X: NDArray[Any], y: NDArray[Any]) -> float:  # type: ignore
-        return float(self.model_.score(X, y))
-    
-    def _optimizer_hook(self, hyperparameters : dict[str, Any]) -> float | None:
+    def _optimizer(self, hyperparameters : dict[str, Any]) -> float | None: # Customize penalties if necessary
         return None
 
 if __name__ == "__main__":
@@ -86,8 +62,7 @@ if __name__ == "__main__":
     
     # Pass hyperparam space and any classifier specific params
     classifier = LogisticRegression(random_state=99)
-    print(classifier.get_params())
     
     # Call trainer
-    #BayesianTrainerPipeline(classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     

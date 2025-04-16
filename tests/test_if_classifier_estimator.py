@@ -3,8 +3,7 @@ from sklearn.utils.estimator_checks import check_estimator
 from sklearn.base import BaseEstimator
 
 from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
-from src.classifier.implementations.LogisticRegressionMixin.LogisticRegressionMixin import LogisticRegressionMixin
-from src.classifier.abstract_classifier import AbstractClassifier
+from classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
 from src.util.debug import Log
 
