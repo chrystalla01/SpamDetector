@@ -106,29 +106,32 @@ def process_emails(email_folder=None, csv_file=None, label=None):
         store_embeddings(emails, embeddings, labels)
         Log().info(f"Processed {len(emails)} {label if email_folder else 'CSV'} emails and stored embeddings.")
 
-# paths
-# DATASET_FOLDER = "../../data/dataset"
-# SPAMASSASSIN_FOLDER = os.path.join(DATASET_FOLDER, "SpamAssassin")
-# HAM_FOLDER = os.path.join(SPAMASSASSIN_FOLDER, "Ham")
-# SPAM_FOLDER = os.path.join(SPAMASSASSIN_FOLDER, "Spam")
-# ENRON_CSV = os.path.join(DATASET_FOLDER, "Enron_TREC", "combined_data.csv")
 
-
-HAM_FOLDER = "data/dataset/SpamAssasin/Ham"
-SPAM_FOLDER = "data/dataset/SpamAssasin/Spam"
-ENRON_CSV = "data/dataset/Enron_TREC/combined_data.csv"
+# Fixed paths to match the actual directory structure
+HAM_FOLDER = "team15/data/dataset/SpamAssasin/Ham"
+SPAM_FOLDER = "team15/data/dataset/SpamAssasin/Spam"
+ENRON_CSV = "team15/data/dataset/Enron_TREC/combined_data.csv"
 
 if __name__ == "__main__":
     current_dir = os.path.dirname(os.path.abspath(__file__))
-    data_dir = os.path.join(current_dir, "..", "..", "data", "dataset")
     
     embeddings_database = EmbeddingsDatabaseConnection()
     embeddings_database.delete_existing_embeddings()
     embeddings_database.create_table()
     
     # Process SpamAssassin Dataset 
-    # process_emails(email_folder=HAM_FOLDER, label="ham")
-    # process_emails(email_folder=SPAM_FOLDER, label="spam")
+    process_emails(email_folder=HAM_FOLDER, label="ham")
+    process_emails(email_folder=SPAM_FOLDER, label="spam")
 
-    # # Process Enron Dataset 
-    # process_emails(csv_file=ENRON_CSV)
+    # Process Enron Dataset 
+    process_emails(csv_file=ENRON_CSV)
+    
+    # Print summary of processed data
+    total_count = embeddings_database.get_count()
+    spam_count = embeddings_database.get_count_by_label("1")
+    ham_count = embeddings_database.get_count_by_label("0")
+    
+    print(f"Data processing complete!")
+    print(f"Total emails processed: {total_count}")
+    print(f"Spam emails: {spam_count}")
+    print(f"Ham emails: {ham_count}")

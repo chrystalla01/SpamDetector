@@ -48,6 +48,44 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         self.connection.commit()
         Log().debug("Created embeddings table")
         
+    def create_cleaned_data_table(self) -> None:
+        self.cursor.execute('''
+        CREATE TABLE IF NOT EXISTS cleaned_emails (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            original_text TEXT,
+            cleaned_text TEXT,
+            label TEXT,
+            email_embedding_id INTEGER,
+            FOREIGN KEY (email_embedding_id) REFERENCES email_embeddings (id)
+        )
+        ''')
+        self.connection.commit()
+        Log().debug("Created cleaned emails table")
+        
+    def add_cleaned_text(self, original_text: str, cleaned_text: str, class_label: str, embedding_id: int = None) -> None:
+        self.cursor.execute("INSERT INTO cleaned_emails (original_text, cleaned_text, label, email_embedding_id) VALUES (?, ?, ?, ?)", 
+                          (original_text, cleaned_text, class_label, embedding_id))
+        self.connection.commit()
+        
+    def get_cleaned_data(self) -> List[Tuple[str, str]]:
+        self.cursor.execute("SELECT cleaned_text, label FROM cleaned_emails ORDER BY id ASC")
+        return self.cursor.fetchall()
+        
+    def delete_existing_cleaned_data(self) -> None:
+        self.cursor.execute("DROP TABLE IF EXISTS cleaned_emails")
+        self.connection.commit()
+        Log().debug("Deleted existing cleaned emails table")
+        
+    def get_count(self) -> int:
+        """Get total count of emails in the database"""
+        self.cursor.execute("SELECT COUNT(*) FROM email_embeddings")
+        return self.cursor.fetchone()[0]
+    
+    def get_count_by_label(self, label: str) -> int:
+        """Get count of emails with specific label"""
+        self.cursor.execute("SELECT COUNT(*) FROM email_embeddings WHERE label = ?", (label,))
+        return self.cursor.fetchone()[0]
+        
     def delete_existing_embeddings(self):
         self.cursor.execute("DROP TABLE IF EXISTS email_embeddings")
         self.connection.commit()
