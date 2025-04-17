@@ -1,15 +1,7 @@
-from typing import Any, Dict, List, Literal, Optional, Self
-from numpy import dtype, float64, ndarray, int_
-import numpy as np
-import os
+from typing import Any, Self
+from numpy import  float64, int_
 from numpy.typing import NDArray
-import pandas as pd
-from sklearn import clone
-from sklearn.base import ClassifierMixin
-from sklearn.utils.validation import check_X_y, check_array
-from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LogisticRegression as LogisticRegressionSK
-from sympy import Float
 from src.classifier.base import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
 
@@ -20,7 +12,7 @@ class LogisticRegression(AbstractClassifier):
     def __init__(self, random_state=99, penalty ="l2", C=0.1, solver="lbfgs", max_iter=100) -> None: # Include all the hyperparams you're setting and want to optimize
         self.random_state = random_state
         self.penalty = penalty
-        self.C= C # Need to convert to float for edge sklearn test cases
+        self.C= float(C) # Need to convert to float for edge sklearn test cases
         self.solver = solver
         self.max_iter = max_iter
     
@@ -53,7 +45,8 @@ class LogisticRegression(AbstractClassifier):
 if __name__ == "__main__":
     # Import should be here to avoid circular import issue when : pipeline is initializing classifier -> classifier imports pipeline -> [x] pipeline is partially initialized
     from src.classifier.trainer.pipeline import BayesianTrainerPipeline
-    
+    from src.classifier.trainer.pipeline import GridSearchCVPipeline
+    from src.classifier.trainer.pipeline import GBRTPipeline
     # Set Hyperparameter space 
     hyperparameter_space = [
             Categorical(['l2'], name='penalty'),   
@@ -66,5 +59,10 @@ if __name__ == "__main__":
     classifier = LogisticRegression(random_state=99)
     
     # Call trainer
-    BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    #BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    
+    #GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=1).train() # Does not use optimizer function so you wont see progress
+    
+    GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    
     

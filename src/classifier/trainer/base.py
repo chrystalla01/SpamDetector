@@ -1,12 +1,14 @@
 
 
 from abc import ABC, abstractmethod
-from typing import Any, List
+from typing import Any, Dict, List
+import warnings
 
 import numpy as np
 from numpy import floating, int_
 import numpy.typing as ntp
 from sklearn.model_selection import StratifiedKFold, train_test_split
+import skopt
 
 
 from src.classifier.base import AbstractClassifier
@@ -30,17 +32,28 @@ class AbstractPipeline(ABC):
         
         # First, check if passed classifier is estimator
         try: 
-            check_estimator(self.classifier)
-            Log().info("Classifier successfully passed scikit-learn estimator check")
+            with warnings.catch_warnings(record=True) as caught_warnings:
+                check_estimator(self.classifier)
+                
+                for warn in caught_warnings:
+                    if issubclass(warn.category, UserWarning):
+                        Log().warning(f"[check_estimator] : {warn.message}", self)
+                        
+                Log().info("Classifier successfully passed scikit-learn estimator check", self)
+                
         except Exception as e:
             Log().error(f"Passed in classifier fails scikit-learn estimator test, training won't continue: {e.with_traceback}")
             return
+
+        data_loader= getattr(self, "_load_data")
+        data_loader()
         
         # Call custom training logic hook
+        Log().info("Calling custom training hook...", self)
         self._train()
         
         # Test classifier
-        Log().info(f"Final test score: {self.classifier.score(getattr(self, 'X_test'), getattr(self, 'y_test'))}", self)
+        Log().info(f"Final test score: {self.classifier.score(getattr(self, 'X_test'), getattr(self, 'y_test'))} with params : {self.classifier.get_params()}", self)
         
         # Predict on all and save performance into db
         timer = Timer()
@@ -61,6 +74,7 @@ class AbstractPipeline(ABC):
         pass
     
     def _predict_on_all(self) -> None:
+        Log().info("Gathering and writing classifier performance data...", self)
         # Drops existing table
         self.classifier.clear_previous_prediction_info()
         
@@ -78,6 +92,10 @@ class AbstractDataLoader(ABC):
     def __init__(self) -> None:
         self._data_db = EmbeddingsDatabaseConnection()
         super().__init__()
+        
+    @abstractmethod
+    def _load_data(self):
+        pass
     
     #def _train_validate_test_split(self, X : ntp.NDArray[Any], y : ntp.NDArray[Any]) -> tuple[np.ndarray[Any], np.ndarray[Any]]:
     #    
@@ -104,12 +122,15 @@ class VectorDataMixin(AbstractDataLoader):
     
     def __init__(self) -> None:
         super().__init__()
+
+    def _load_data(self):
+        Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
         self.X_all, self.y_all = self._data_db.get_all_vectors_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
-        Log().info(f"X data preview: {self.X_all[:5]}")
-        Log().info(f"y data preview: {self.y_all[:5]}")
+        Log().info(f"X data preview: {self.X_all[:1]}", self)
+        Log().info(f"y data preview: {self.y_all[:1]}", self)
         timer.stop()
 
 
@@ -117,12 +138,15 @@ class TextDataMixin(AbstractDataLoader): # TODO fix this, currently causes memor
     
     def __init__(self) -> None:
         super().__init__()
+        
+    def _load_data(self):
+        Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
         self.X_all, self.y_all = self._data_db.get_all_strings_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
-        Log().info(f"X data preview: {self.X_all[:5]}")
-        Log().info(f"y data preview: {self.y_all[:5]}")
+        Log().info(f"X data preview: {self.X_all[:1]}")
+        Log().info(f"y data preview: {self.y_all[:1]}")
         timer.stop()
 
 class OptimizerMixin(ABC):
@@ -135,7 +159,7 @@ class OptimizerMixin(ABC):
         super().__init__()
     
     @abstractmethod
-    def optimize(self) -> List[Any]:
+    def optimize(self) -> List[Any] | Dict[str, Any]:
         """The method implementing a specific optimizer
 
         Returns:
@@ -219,20 +243,27 @@ class OptimizerPipelineMixin(AbstractPipeline, OptimizerMixin):
     def __init__(self) -> None:
         super().__init__()
     
-    def _final_train(self, final_hyperparameters : List[Any]) -> None:
-        self.classifier.set_params(**_params_list_to_dict(getattr(self, "_param_keys"), final_hyperparameters))
+    def _final_train(self, final_hyperparameters : List[Any] | Dict[str, Any]) -> None:
+        _final_params_dict : Dict[str, Any]
+        if isinstance(final_hyperparameters, Dict): # Check if passed in parameters are already a dictionary (coming from GridSearchCV for example)
+            _final_params_dict = final_hyperparameters
+            self.classifier.set_params(**final_hyperparameters) 
+        else:
+            _final_params_dict = _params_list_to_dict(getattr(self, "_param_keys"), final_hyperparameters)
+            self.classifier.set_params(**_final_params_dict)
+        
         self.classifier.fit(getattr(self, "X_train"), getattr(self, "y_train"))
-    
+        
     # Force method inherited from OptimizerMixin onto class implementing this mixin
     @abstractmethod
-    def optimize(self) -> List[Any]:
+    def optimize(self) -> List[Any] | Dict[str, Any]:
         pass
     
     def _train(self) -> None:
         # Optimize
         timer = Timer()
         timer.start("Optimizer")
-        ideal_params = self.optimize()
+        ideal_params: List[Any] | Dict[str, Any] = self.optimize()
         timer.stop()
         
         if ideal_params is []:
@@ -241,6 +272,7 @@ class OptimizerPipelineMixin(AbstractPipeline, OptimizerMixin):
         # Do final training with best params
         self._final_train(ideal_params)
         
+        
         # Will predict on all outside of hook
     
     
@@ -248,3 +280,36 @@ class OptimizerPipelineMixin(AbstractPipeline, OptimizerMixin):
 def _params_list_to_dict(keys : List[str], params_list : List[Any]) -> dict[str, Any]:
     # Convert to dictionary for compliance with scikit learn estimator API
     return dict(zip(keys, params_list))
+
+def skopt_space_to_param_grid(skopt_space: List[Any], n_samples: int = 5) -> Dict[str, List[Any]]:
+    """
+    Converts a skopt-style hyperparameter space into a param_grid for GridSearchCV.
+    
+    Args:
+        skopt_space: List of skopt.space.Real, Integer, or Categorical dimensions.
+        n_samples: Number of discrete values to generate for Real/Integer dimensions (since the dictionary cannot accept ranges like skopt's space)
+
+    Returns:
+        Dictionary suitable for use as param_grid in GridSearchCV (or other optimizers)
+    """
+    param_grid = {}
+
+    for dim in skopt_space:
+        name = dim.name
+        if isinstance(dim, skopt.space.Real):
+            values = np.linspace(dim.low, dim.high, n_samples)
+            if dim.prior == 'log-uniform':
+                values = np.logspace(np.log10(dim.low), np.log10(dim.high), n_samples)
+            param_grid[name] = list(map(float, values))
+        
+        elif isinstance(dim, skopt.space.Integer):
+            values = np.linspace(dim.low, dim.high, n_samples, dtype=int)
+            param_grid[name] = list(sorted(set(values)))  # remove duplicates if low == high
+
+        elif isinstance(dim, skopt.space.Categorical):
+            param_grid[name] = list(dim.categories)
+        
+        else:
+            raise ValueError(f"Unsupported skopt space type: {type(dim)}")
+
+    return param_grid
