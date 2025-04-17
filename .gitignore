@@ -30,4 +30,4 @@ ENV/
 .DS_Store
 
 # Data files
-*.sqlite3
+#*.sqlite3
