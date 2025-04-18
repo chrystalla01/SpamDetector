@@ -6,21 +6,22 @@ channels:
   - https://repo.anaconda.com/pkgs/main
   - https://repo.anaconda.com/pkgs/r
 dependencies:
-  - python=3.11
+  - python=3.11.11
   - numpy
-  - sentence-transformers
-  - pytorch
+  - pytorch-cpu
   - cloudpickle # Pickle with more object support and fixed classpaths for __main__
   - torchvision
   - scipy
   - gdown
   - scikit-optimize
   - scikit-learn=1.5.1
-  - keras # neural networks and deep learning
   - pytest
   - loguru # Logging
   - pip
   - pip:
+      - sentence-transformers
+      - transformers
+      - tf-keras
       - deslib==0.3.7 # DES library
       - faiss-cpu
       - vectors
