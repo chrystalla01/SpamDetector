@@ -10,7 +10,7 @@ from deslib.des.knora_u import KNORAU
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
 from src.des.voting_mechanisms import apply_voting_mechanism
-from src.scripts.dataset_processor import embed_emails
+#from src.scripts.dataset_processor import embed_emails
 from src.des.faiss_index_manager import FaissIndexManager
 
 def load_training_data():

@@ -49,9 +49,9 @@ if __name__ == "__main__":
     from src.classifier.trainer.pipeline import GBRTPipeline
     # Set Hyperparameter space 
     hyperparameter_space = [
-            Categorical(['l2'], name='penalty'),   
+            Categorical(['l2', 'l1'], name='penalty'),   
             Real(37, 50, prior='log-uniform', name='C'),
-            Categorical(['liblinear'], name='solver'),
+            Categorical(['liblinear', 'newton-cholesky'], name='solver'),
             Integer(4000, 7000, prior='log-uniform', name='max_iter')
         ]
     
@@ -61,8 +61,8 @@ if __name__ == "__main__":
     # Call trainer
     #BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     
-    #GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=1).train() # Does not use optimizer function so you wont see progress
+    GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
     
-    GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    #GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     
     

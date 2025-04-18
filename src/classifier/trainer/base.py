@@ -134,7 +134,7 @@ class VectorDataMixin(AbstractDataLoader):
         timer.stop()
 
 
-class TextDataMixin(AbstractDataLoader): # TODO fix this, currently causes memory exception as string data takes up too much space
+class TextDataMixin(AbstractDataLoader): # TODO fix this for List instead of numpy array
     
     def __init__(self) -> None:
         super().__init__()
@@ -308,6 +308,8 @@ def skopt_space_to_param_grid(skopt_space: List[Any], n_samples: int = 5) -> Dic
 
         elif isinstance(dim, skopt.space.Categorical):
             param_grid[name] = list(dim.categories)
+            
+        # TODO add boolean handling
         
         else:
             raise ValueError(f"Unsupported skopt space type: {type(dim)}")

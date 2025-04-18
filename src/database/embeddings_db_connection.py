@@ -62,7 +62,7 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         self.connection.commit()
         Log().debug("Created cleaned emails table")
         
-    def add_cleaned_text(self, original_text: str, cleaned_text: str, class_label: str, embedding_id: int = None) -> None:
+    def add_cleaned_text(self, original_text: str, cleaned_text: str, class_label: str, embedding_id: int) -> None:
         self.cursor.execute("INSERT INTO cleaned_emails (original_text, cleaned_text, label, email_embedding_id) VALUES (?, ?, ?, ?)", 
                           (original_text, cleaned_text, class_label, embedding_id))
         self.connection.commit()
@@ -112,7 +112,7 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
 
         return np.array(column1), np.array(column2)
     
-    def get_all_strings_labels(self) -> Tuple[ntp.NDArray[np.str_], ntp.NDArray[np.int_]]:
+    def get_all_strings_labels(self) -> Tuple[List[str], ntp.NDArray[np.int_]]:
         self.cursor.execute("SELECT sentence, label FROM email_embeddings ORDER BY id ASC")
         result = self.cursor.fetchall()
         
@@ -120,7 +120,7 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         column1:List[str] = [str(row[0]) for row in result]
         column2: List[int] = [int(row[1]) for row in result]
         
-        return np.array(column1), np.array(column2)
+        return column1, np.array(column2)
         
         
         
