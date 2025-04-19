@@ -1,7 +1,10 @@
 
 from abc import abstractmethod
+import importlib
+import os
 import re
 from typing import Any, Iterable, List, Self
+import cloudpickle
 import numpy as np
 from sklearn.exceptions import NotFittedError
 from sklearn.feature_extraction.text import CountVectorizer as CountVectorizerSK
@@ -10,7 +13,7 @@ import string
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.common.abstract_singleton import AbstractSingleton
 from src.util.debug import Log
-
+from src.util.paths import PathUtil
 
 class AbstractVectorizer(AbstractSingleton):
 
@@ -33,6 +36,23 @@ class AbstractVectorizer(AbstractSingleton):
         Returns:
             int: expected vector length
         """
+        
+    def pickle_vectorizer(self) -> None:
+        file_path = PathUtil().get_pickle_file_path(self.__class__.__name__)
+        with open(file_path, 'wb') as f:
+            cloudpickle.dump(self, f)
+        Log().info(f"Pickled vectorizer : [{self.__class__.__name__}]", self)
+
+    def unpickle_vectorizer(self) -> None:
+        file_path = PathUtil().get_pickle_file_path(self.__class__.__name__)
+        if os.path.exists(file_path):
+            with open(file_path, 'rb') as f:
+                self = cloudpickle.load(f)
+            Log().info(f"Loaded vectorizer from pickle : [{self.__class__.__name__}]")
+            return self
+        else:
+            Log().warning(f"Pickle file does not exist: {file_path}; Vectorizer will have to be (re)trained to be used")
+            return None  # or raise an exception, or handle it as needed
     
 class AbstractFittableVectorizer(AbstractVectorizer):
 
@@ -62,6 +82,7 @@ class SBertEmbedder(AbstractVectorizer):
 class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
     
     def _init_hook(self, *args: Any, **kwargs: Any) -> None:
+        self.unpickle_vectorizer()
         return super()._init_hook(*args, **kwargs)
     
     def vectorize(self, text) -> np.ndarray:
@@ -75,13 +96,19 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
     
     def fit(self, X : List[Any] | np.ndarray) -> Self:
         if getattr(self, "model_", None) is None:
-            self.model_ = CountVectorizerSK(binary=True, max_features=10000, stop_words='english')
+            self.model_ = CountVectorizerSK(
+                ngram_range=(1, 2),
+                binary=True, 
+                max_features=15000, 
+                stop_words='english'
+            )
         if isinstance(X, (list, np.ndarray)):
             total_items = EmbeddingsDatabaseConnection().get_count()
             input_len = len(X)
             if input_len != total_items:
                 Log().warning(f"You're not using all available text data to fit [{self.__class__.__name__}], classifiers might not be able to extract each feature name interpretably. Currently using: {input_len}/{total_items} total.")
         self.model_.fit(X)
+        self.pickle_vectorizer()
         return self
     
     def get_feature_names(self) -> np.ndarray[Any, Any]:
@@ -90,6 +117,52 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
         Returns:
             np.ndarray[Any, Any]: List of codes and which names (words in dataset) they correspond to
         """
+        return self.model_.get_feature_names_out()
+    
+    
+class TfidfNgramVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
+    
+    def _init_hook(self, *args: Any, **kwargs: Any) -> None:
+        self.unpickle_vectorizer()
+        return super()._init_hook(*args, **kwargs)
+    
+    def vectorize(self, text) -> np.ndarray:
+        if getattr(self, "model_", None) is not None:
+            return self.model_.transform(text)  # type: ignore
+        else:
+            raise NotFittedError("TF-IDF vectorizer has not been fitted. Call fit() before vectorizing text.")
+    
+    def get_embedding_length(self) -> int:
+        return super().get_embedding_length()
+
+    def fit(self, X: List[Any] | np.ndarray) -> Self:
+        from sklearn.feature_extraction.text import TfidfVectorizer as TfidfVectorizerSK
+        if getattr(self, "model_", None) is None:
+            self.model_ = TfidfVectorizerSK(
+                ngram_range=(1, 2),     # unigrams + bigrams
+                max_features=15000,
+                stop_words='english',
+                binary=True,
+                use_idf=True,
+                smooth_idf=True,
+                sublinear_tf=True
+            )
+        else: 
+            Log().warning(f"Refitting [{self.__class__.__name__}] is disabled. Remove this check to retrain another model.")
+            return self
+        if isinstance(X, (list, np.ndarray)):
+            total_items = EmbeddingsDatabaseConnection().get_count()
+            input_len = len(X)
+            if input_len != total_items:
+                Log().warning(
+                    f"You're not using all available text data to fit [{self.__class__.__name__}]. "
+                    f"Currently using: {input_len}/{total_items} total."
+                )
+        self.model_.fit(X)
+        self.pickle_vectorizer()
+        return self
+
+    def get_feature_names(self) -> np.ndarray[Any, Any]:
         return self.model_.get_feature_names_out()
     
     

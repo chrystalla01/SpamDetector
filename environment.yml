@@ -25,3 +25,4 @@ dependencies:
       - deslib==0.3.7 # DES library
       - faiss-cpu
       - vectors
+      - skope-rules
