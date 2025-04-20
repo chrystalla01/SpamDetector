@@ -2,6 +2,7 @@ from typing import Dict
 from sklearn.utils.estimator_checks import check_estimator
 from sklearn.base import BaseEstimator
 
+from src.classifier.implementations.RuleBased.RuleBased import RuleBased
 from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
 from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
@@ -28,4 +29,5 @@ def test_all_stored_classifiers():
 if __name__ == "__main__":
     # test_all_stored_classifiers()
     check_is_sklearn_estimator(LogisticRegression())
+    check_is_sklearn_estimator(RuleBased())
     

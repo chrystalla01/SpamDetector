@@ -63,7 +63,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
             self._initialized = True
         
         # Necessary check to convert passed in variation of list to numpy arrays
-        X, y = check_X_y(X, y, accept_sparse=True)
+        X, y = check_X_y(X, y, accept_sparse=False)
         
         self.n_features_in_ = X.shape[1] # self.n_features_in_ is *necessary* to assign
         
@@ -182,11 +182,31 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         # Remove non-pickleable objects from the state dictionary.
         if 'performance_database_connection_' in state:
             del state['performance_database_connection_']
+
+        self._get_state_hook(state)
+        
         return state
+    
+    def _get_state_hook(self, state) -> None:
+        """Override this method to remove non-persistent variables from the concrete classifiers instance before pickle saves it to file.
+        Args:
+            state (dict): dictionary of the variables of the concrete classifier instance
+        """
+        pass
     
     def __setstate__(self, state) -> None:
         self._init_db_connection()
+        self._set_state_hook(state)
         return super().__setstate__(state)
+    
+    def _set_state_hook(self, state) -> None:
+        """Override this method to add custom variable initialization logic when pickle loads a classifier from a .pkl file. 
+        You can add it to 'self', not necessary to add it to the state dict
+
+        Args:
+            state (dict): dictionary of the state retrieved from a .pkl file
+        """
+        pass
 
     def get_prediction_tuples(self) -> List[Any]:
         self._init_db_connection()

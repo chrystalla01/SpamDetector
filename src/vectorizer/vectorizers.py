@@ -87,7 +87,7 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
     
     def vectorize(self, text) -> np.ndarray:
         if getattr(self, "model_", None) is not None:                
-            return self.model_.transform(text) # type: ignore
+            return self.model_.transform(text).toarray() # type: ignore
         else:
             raise NotFittedError("Count vectorizer has not been fitted, call fit() before trying to vectorize text")
     
@@ -102,6 +102,9 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
                 max_features=15000, 
                 stop_words='english'
             )
+        else: 
+            Log().warning(f"Refitting [{self.__class__.__name__}] is disabled. Remove this check to retrain another model.")
+            return self
         if isinstance(X, (list, np.ndarray)):
             total_items = EmbeddingsDatabaseConnection().get_count()
             input_len = len(X)
