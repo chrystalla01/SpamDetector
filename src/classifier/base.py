@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from numpy.typing import NDArray
 from numpy import int_, float64
-import pickle
+import cloudpickle
 import os
 import sys
 
@@ -30,23 +30,23 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         except:
             return False
     
-    def predict(self, X : NDArray[Any]) -> NDArray[int_]:
+    def predict(self, X) -> NDArray[int_]:
         check_is_fitted(self)
-        return self._predict(check_array(X, accept_sparse=True))
+        return self._predict(check_array(X, accept_sparse=False))
     
     @abstractmethod
-    def _predict(self, X : NDArray[Any]) -> NDArray[int_]:
+    def _predict(self, X) -> NDArray[int_]:
         pass
     
-    def predict_proba(self, X : NDArray[Any]) -> NDArray[float64]:
+    def predict_proba(self, X) -> NDArray[float64]:
         check_is_fitted(self)
-        return self._predict_proba(check_array(X, accept_sparse=True))
+        return self._predict_proba(check_array(X, accept_sparse=False))
     
     @abstractmethod
-    def _predict_proba(self, X : NDArray[Any]) -> NDArray[float64]:
+    def _predict_proba(self, X) -> NDArray[float64]:
         pass
     
-    def fit(self, X : NDArray[Any], y : NDArray[Any]) -> Self:
+    def fit(self, X, y) -> Self:
         """Method to train the classifier on passed in data and labels
         
         Args:
@@ -80,7 +80,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         pass
     
     @abstractmethod
-    def _fit_train(self, X : NDArray[Any], y : NDArray[Any]) -> Self:
+    def _fit_train(self, X, y) -> Self:
         """Function to hook into fit() calls that should actuall perform any necessary training. 
 
         Args:
@@ -98,7 +98,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         self._init_db_connection()
     
     @abstractmethod
-    def score(self, X : NDArray[Any], y : NDArray[Any]) -> float: # type: ignore
+    def score(self, X, y) -> float: # type: ignore
         pass
 
     def set_params(self: T, **params) -> T:
@@ -132,40 +132,40 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         # Only setup connection if it doesnt exist
         if getattr(self, "performance_database_connection_", None) is not None:
             return
-        # Get the actual folder of the subclass and create the dir there
+        
+        # Get the subclass's module file directly
         module_file = sys.modules[self.__class__.__module__].__file__
         if module_file is not None:
-            # Get the workspace root (go up from src/classifier/abstract_classifier.py to src)
-            workspace_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-            # Get the relative path of the module from workspace root
-            module_path = os.path.relpath(module_file, workspace_root)
-            # Get the directory containing the module
-            concrete_dir = os.path.dirname(module_path)
-            
-            # Create data directory if it doesn't exist
-            data_dir = os.path.join(workspace_root, concrete_dir, "data")
+            module_abs_dir = os.path.dirname(os.path.abspath(module_file))
+
+            # Create a data/ directory right next to the subclass module
+            data_dir = os.path.join(module_abs_dir, "data")
+            Log().debug(f"Data dir : {data_dir}")
             os.makedirs(data_dir, exist_ok=True)
-            
+
             self._serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
             self._performance_database_path = data_dir
-            self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(self._performance_database_path, self.__class__.__name__ + "_perf")
-            #Log().info(f"Setup database connection to : {self._performance_database_path}")
+            self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
+                self._performance_database_path,
+                self.__class__.__name__ + "_perf"
+            )
         else:
-            raise ValueError(f"Module file not found for the class : {self.__class__.__name__}" )
+            raise ValueError(f"Module file not found for the class: {self.__class__.__name__}")
     
     def _test(self):
         Log().info(self.__class__.__name__, self)
         Log().info(f"Current attributes : {self.__dict__}", self)
 
-    def load(self) -> T | None:
+    def load(self) -> T:
+        self._init_db_connection()
         with open(self._serialized_file_path, 'rb') as f:
-            classifier_instance = pickle.load(f)
+            classifier_instance = cloudpickle.load(f)
         return classifier_instance
     
     def save(self) -> bool:
         os.makedirs(os.path.dirname(self._serialized_file_path), exist_ok=True)
         with open(self._serialized_file_path, 'wb') as f:
-            pickle.dump(self, f)
+            cloudpickle.dump(self, f)
         return True
             
     def add_prediction_info(self, predicted_label : bool, actual_label : bool) -> None:
@@ -195,18 +195,32 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         pass
     
     def __setstate__(self, state) -> None:
-        self._init_db_connection()
+        #self._init_db_connection()
         self._set_state_hook(state)
         return super().__setstate__(state)
     
     def _set_state_hook(self, state) -> None:
-        """Override this method to add custom variable initialization logic when pickle loads a classifier from a .pkl file. 
+        """Override this method to add custom variable initialization logic when pickle loads a classifier from a .pkl file.
         You can add it to 'self', not necessary to add it to the state dict
 
         Args:
             state (dict): dictionary of the state retrieved from a .pkl file
         """
         pass
+    
+    def set_data_type(self, data_type : str):
+        if getattr(self, "data_type_", None) is None:
+            self.data_type_ = data_type
+            Log().info(f"Set [{self.__class__.__name__}] accepted data type to : {data_type}")
+        else:
+            Log().warning(f"Tried assigning [{self.__class__.__name__}] data type to {data_type} when its already been defined as : {self.data_type_}")
+        
+    def get_data_type(self) -> str:
+        if getattr(self, "data_type_", None) is not None:
+            return self.data_type_
+        else:
+            Log().warning(f"No accepted data type defined for [{self.__class__.__name__}], has it been trained?")
+            return ""
 
     def get_prediction_tuples(self) -> List[Any]:
         self._init_db_connection()

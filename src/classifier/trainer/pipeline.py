@@ -1,9 +1,10 @@
 
 from typing import Any, Dict, List
 
+import numpy as np
 from scipy.optimize import OptimizeResult
 from sklearn.model_selection import GridSearchCV
-from src.classifier.trainer.base import OptimizerPipelineMixin, TextDataMixin, VectorDataMixin, skopt_space_to_param_grid
+from src.classifier.trainer.base import AbstractPipeline, CountVectorDataMixin, OptimizerPipelineMixin, SbertVectorDataMixin, TextDataMixin, skopt_space_to_param_grid
 from src.classifier.base import AbstractClassifier
 
 from src.util.debug import Log
@@ -15,7 +16,7 @@ if TYPE_CHECKING:
 
 from skopt import gbrt_minimize, gp_minimize
 
-class BayesianTrainerPipeline(VectorDataMixin, OptimizerPipelineMixin): # Data loader mixins go first in the order, other mixins follow
+class _AbstractBayesianTrainerPipeline(OptimizerPipelineMixin): # Data loader mixins go first in the order, other mixins follow
     """Default training pipeline, passing in vectors to the classifier and running Bayesian optimization
     """
     
@@ -48,7 +49,7 @@ class BayesianTrainerPipeline(VectorDataMixin, OptimizerPipelineMixin): # Data l
             return []
         
         
-class GridSearchCVPipeline(VectorDataMixin, OptimizerPipelineMixin):
+class _AbstractGridSearchCVPipeline(OptimizerPipelineMixin):
     
     def __init__(self, classifier : AbstractClassifier[Any], hyperparameter_space, grid_search_cv_folds = 5, n_jobs = 6, scoring = 'accuracy', n_catagories_from_ranges = 5) -> None:
         self._o_invalid_param_penalty = 0.0 # necessary if using Optimizer derived mixins
@@ -87,7 +88,7 @@ class GridSearchCVPipeline(VectorDataMixin, OptimizerPipelineMixin):
             return []
         
         
-class GBRTPipeline(VectorDataMixin, OptimizerPipelineMixin):
+class _AbstractGBRTPipeline(OptimizerPipelineMixin):
     
     def __init__(self, classifier : AbstractClassifier[Any], hyperparameter_space, invalid_param_penalty = 0.3, n_calls = 10, n_jobs=6) -> None:
         self._o_invalid_param_penalty = invalid_param_penalty # necessary if using Optimizer derived mixins
@@ -117,32 +118,42 @@ class GBRTPipeline(VectorDataMixin, OptimizerPipelineMixin):
             Log().error("Optimizer failed to find hyperparameter space correctly")
             return []
         
-class BayesianTextTrainerPipeline(TextDataMixin, OptimizerPipelineMixin):
+class _AbstractOptimizerlessPipeline(AbstractPipeline):
     
-    def __init__(self, classifier : AbstractClassifier[Any], hyperparameter_space, invalid_param_penalty = 0.3, n_calls = 10, n_jobs=6) -> None:
-        self._o_invalid_param_penalty = invalid_param_penalty # necessary if using Optimizer derived mixins
-        self._o_hyperparameter_space: List[Any] = hyperparameter_space # necessary if using Optimizer derived mixins
-        self._o_random_state = 99
-        self._o_n_calls = n_calls
-        self._o_n_jobs = n_jobs
-        self.classifier = classifier # necessary for any pipeline
-        
+    def __init__(self, classifier : AbstractClassifier[Any]) -> None:
+        self.classifier = classifier
         super().__init__()
         
-        if self._o_n_calls < 10:
-            Log().error(f"Optimizer requires at least 10 calls, passed {self._o_n_calls}, setting to 10.",self)
-            self._o_n_calls = 10
+    def _train(self) -> None:
+        self.classifier.fit(getattr(self, 'X_all'), getattr(self, 'y_all'))
         
-        Log().info(f"Invalid param penalty : {self._o_invalid_param_penalty}", self)
-        Log().info(f"N Calls : {self._o_n_calls}", self)
-        Log().info(f"N Jobs : {self._o_n_jobs}", self)
-        Log().info(f"Hyperparam space : {self._o_hyperparameter_space}")
+##  ______ Concrete pipelines ______
+        
+class BayesianTextTrainerPipeline(_AbstractBayesianTrainerPipeline, TextDataMixin):
 
-    def optimize(self) -> List[Any] | Dict[str, Any]:
-        result: OptimizeResult | None = gp_minimize(self.optimizer_objective, self._o_hyperparameter_space, n_calls=self._o_n_calls, random_state=99, n_jobs=6)
-        if result != None:
-            Log().info(f"Highest optimizer run score for [{self.classifier.__class__.__name__}] : {-result.fun}", self)
-            return result.x
-        else:
-            Log().error("Optimizer failed to find hyperparameter space correctly")
-            return []
+    def __init__(self, classifier : AbstractClassifier[Any], hyperparameter_space, invalid_param_penalty = 0.3, n_calls = 10, n_jobs=6) -> None:
+        super().__init__(classifier, hyperparameter_space, invalid_param_penalty, n_calls, n_jobs)
+        
+class BayesianSbertTrainerPipeline(_AbstractBayesianTrainerPipeline, SbertVectorDataMixin):
+    
+    def __init__(self, classifier : AbstractClassifier[Any], hyperparameter_space, invalid_param_penalty = 0.3, n_calls = 10, n_jobs=6) -> None:
+        super().__init__(classifier, hyperparameter_space, invalid_param_penalty, n_calls, n_jobs)
+        
+class BayesianCountTrainerPipeline(_AbstractBayesianTrainerPipeline, CountVectorDataMixin):
+    
+    def __init__(self, classifier : AbstractClassifier[Any], hyperparameter_space, invalid_param_penalty = 0.3, n_calls = 10, n_jobs=6) -> None:
+        super().__init__(classifier, hyperparameter_space, invalid_param_penalty, n_calls, n_jobs)
+        
+
+class CountTrainerPipeline(_AbstractOptimizerlessPipeline, CountVectorDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any]) -> None:
+        super().__init__(classifier)
+        
+class SbertTrainerPipeline(_AbstractOptimizerlessPipeline, SbertVectorDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any]) -> None:
+        super().__init__(classifier)
+        
+
+    

@@ -26,3 +26,4 @@ dependencies:
       - faiss-cpu
       - vectors
       - skope-rules
+      - imodels

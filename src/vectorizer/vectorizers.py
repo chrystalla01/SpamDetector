@@ -4,6 +4,7 @@ import importlib
 import os
 import re
 from typing import Any, Iterable, List, Self
+from scipy.sparse import csr_matrix
 import cloudpickle
 import numpy as np
 from sklearn.exceptions import NotFittedError
@@ -18,7 +19,7 @@ from src.util.paths import PathUtil
 class AbstractVectorizer(AbstractSingleton):
 
     @abstractmethod
-    def vectorize(self, text) -> np.ndarray:
+    def vectorize(self, text) -> np.ndarray | csr_matrix:
         """Call the vectorizer
 
         Args:
@@ -65,6 +66,10 @@ class InterpretableVectorizerMixin():
     @abstractmethod
     def get_feature_names(self) -> np.ndarray[Any, Any]:
         pass
+    
+    @abstractmethod
+    def get_feature_count(self) -> int:
+        pass
 
 class SBertEmbedder(AbstractVectorizer):
     
@@ -85,9 +90,9 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
         self.unpickle_vectorizer()
         return super()._init_hook(*args, **kwargs)
     
-    def vectorize(self, text) -> np.ndarray:
+    def vectorize(self, text) -> csr_matrix:
         if getattr(self, "model_", None) is not None:                
-            return self.model_.transform(text).toarray() # type: ignore
+            return self.model_.transform(text) # type: ignore
         else:
             raise NotFittedError("Count vectorizer has not been fitted, call fit() before trying to vectorize text")
     
@@ -122,6 +127,9 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
         """
         return self.model_.get_feature_names_out()
     
+    def get_feature_count(self) -> int:
+        return self.model_.get_feature_names_out().__len__()
+    
     
 class TfidfNgramVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
     
@@ -129,7 +137,7 @@ class TfidfNgramVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMi
         self.unpickle_vectorizer()
         return super()._init_hook(*args, **kwargs)
     
-    def vectorize(self, text) -> np.ndarray:
+    def vectorize(self, text) -> csr_matrix:
         if getattr(self, "model_", None) is not None:
             return self.model_.transform(text)  # type: ignore
         else:
@@ -167,6 +175,9 @@ class TfidfNgramVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMi
 
     def get_feature_names(self) -> np.ndarray[Any, Any]:
         return self.model_.get_feature_names_out()
+    
+    def get_feature_count(self) -> int:
+        return 15000 # TODO fix this
     
     
 def clean_text(text: str) -> str:

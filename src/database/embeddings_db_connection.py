@@ -1,6 +1,6 @@
 import json
 import os
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import gdown
 
@@ -8,6 +8,7 @@ from src.common.abstract_singleton import AbstractSingleton
 import sqlite3
 import numpy as np
 import numpy.typing as ntp
+from scipy.sparse import csr_matrix, vstack
 
 from src.util.debug import Log
 
@@ -36,6 +37,10 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         self.connection.commit()
         #Log().debug(f"Added embedding to db: {original_text[:20]}... : {vector_string} : {class_label}")
         
+    def add_count_vector(self, matrix_row : csr_matrix, class_label : str) -> None:
+        self.cursor.execute("INSERT INTO count_email_vectors (vector, label) VALUES (?, ?)", (self._serialize_sparse_row(matrix_row), class_label))
+        self.connection.commit()
+        
     def create_table(self) -> None:
         self.cursor.execute('''
         CREATE TABLE IF NOT EXISTS email_embeddings (
@@ -46,7 +51,17 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         )
         ''')
         self.connection.commit()
-        Log().debug("Created embeddings table")
+        Log().debug("Created sbert embeddings table")
+        
+    def create_count_vector_table(self) -> None:
+        self.cursor.execute('''
+        CREATE TABLE IF NOT EXISTS count_email_vectors (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            vector TEXT,
+            label TEXT
+        )''')
+        self.connection.commit()
+        Log().debug("Created word count vectors table")
         
     def create_cleaned_data_table(self) -> None:
         self.cursor.execute('''
@@ -91,6 +106,11 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         self.connection.commit()
         Log().debug("Deleted existing embeddings from embedding database")
         
+    def delete_existing_count_vectors(self):
+        self.cursor.execute("DROP TABLE IF EXISTS count_email_vectors")
+        self.connection.commit()
+        Log().debug("Deleted existing count vectors")
+        
     def get_datapoint_count(self) -> int:
         self.cursor.execute("SELECT COUNT(*) FROM email_embeddings")
         return self.cursor.fetchone()[0]
@@ -100,7 +120,35 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         vector_list : List[int] = json.loads(self.cursor.fetchone()[2])
         return len(vector_list)
     
-    def get_all_vectors_labels(self) -> Tuple[ntp.NDArray[np.float64], ntp.NDArray[np.int_]]:
+    def _deserialize_sparse_row(self, json_str: str, total_features: int) -> csr_matrix:
+        sparse_dict = json.loads(json_str)
+        indices = list(map(int, sparse_dict.keys()))
+        data = list(map(float, sparse_dict.values()))
+        row = csr_matrix((data, ([0]*len(indices), indices)), shape=(1, total_features))
+        return row
+    
+    def get_all_count_vectors_labels(self) -> Tuple[csr_matrix, List[int]]:
+        self.cursor.execute("SELECT vector, label FROM count_email_vectors ORDER BY id ASC")
+        result  = self.cursor.fetchall()
+        
+        # Separate the vectors and labels columns
+        from src.vectorizer.vectorizers import CountVectorizer
+        feature_count = CountVectorizer().get_feature_count()
+        rows  = [self._deserialize_sparse_row((row[0]), feature_count) for row in result]
+        vectors : csr_matrix = vstack(rows).astype(np.int32) # type: ignore
+        labels: List[int] = [int(row[1]) for row in result]
+        
+        #Log().debug(f"Data preview : {column1[:3]}; {column2[:3]}")
+
+        return vectors, labels
+    
+    def _serialize_sparse_row(self, row: csr_matrix) -> str:
+        """Convert a sparse matrix row to a compact JSON string."""
+        _row = row.tocoo()
+        sparse_dict = {int(col): float(val) for col, val in zip(_row.col, row.data)}
+        return json.dumps(sparse_dict)
+    
+    def get_all_sbert_vectors_labels(self) -> Tuple[List[float], List[int]]:
         self.cursor.execute("SELECT embedding, label FROM email_embeddings ORDER BY id ASC")
         result  = self.cursor.fetchall()
         
@@ -110,9 +158,9 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         
         #Log().debug(f"Data preview : {column1[:3]}; {column2[:3]}")
 
-        return np.array(column1), np.array(column2)
+        return column1, column2
     
-    def get_all_strings_labels(self) -> Tuple[List[str], ntp.NDArray[np.int_]]:
+    def get_all_strings_labels(self) -> Tuple[List[str], List[int]]:
         self.cursor.execute("SELECT sentence, label FROM email_embeddings ORDER BY id ASC")
         result = self.cursor.fetchall()
         
@@ -120,7 +168,55 @@ class EmbeddingsDatabaseConnection(AbstractSingleton):
         column1:List[str] = [str(row[0]) for row in result]
         column2: List[int] = [int(row[1]) for row in result]
         
-        return column1, np.array(column2)
+        return column1, column2
+    
+    def get_strings_labels_in_range(self, lower_bound: Optional[int] = None, upper_bound: Optional[int] = None) -> Tuple[List[str], List[int]]:
+        query = "SELECT sentence, label FROM email_embeddings"
+        params = []
+
+        if lower_bound is not None and upper_bound is not None:
+            query += " WHERE id BETWEEN ? AND ?"
+            params = [lower_bound, upper_bound]
+        elif lower_bound is not None:
+            query += " WHERE id >= ?"
+            params = [lower_bound]
+        elif upper_bound is not None:
+            query += " WHERE id <= ?"
+            params = [upper_bound]
+
+        query += " ORDER BY id ASC"
+
+        self.cursor.execute(query, params)
+        result = self.cursor.fetchall()
+
+        sentences: List[str] = [str(row[0]) for row in result]
+        labels: List[int] = [int(row[1]) for row in result]
+
+        return sentences, labels
+    
+    def get_sbert_vectors_labels_in_range(self, lower_bound: Optional[int] = None, upper_bound: Optional[int] = None) -> Tuple[ntp.NDArray[np.float32], ntp.NDArray[np.int32]]:
+        query = "SELECT embedding, label FROM email_embeddings"
+        params = []
+
+        if lower_bound is not None and upper_bound is not None:
+            query += " WHERE id BETWEEN ? AND ?"
+            params = [lower_bound, upper_bound]
+        elif lower_bound is not None:
+            query += " WHERE id >= ?"
+            params = [lower_bound]
+        elif upper_bound is not None:
+            query += " WHERE id <= ?"
+            params = [upper_bound]
+
+        query += " ORDER BY id ASC"
+
+        self.cursor.execute(query, params)
+        result = self.cursor.fetchall()
+
+        vectors: List[float] = [json.loads(row[0]) for row in result]
+        labels: List[int] = [int(row[1]) for row in result]
+
+        return np.asarray(vectors), np.asarray(labels)
         
         
         

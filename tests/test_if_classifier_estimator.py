@@ -29,5 +29,8 @@ def test_all_stored_classifiers():
 if __name__ == "__main__":
     # test_all_stored_classifiers()
     check_is_sklearn_estimator(LogisticRegression())
-    check_is_sklearn_estimator(RuleBased())
+    from imodels import RuleFitClassifier, SkopeRulesClassifier
+    check_is_sklearn_estimator(SkopeRulesClassifier())
+    
+    #check_is_sklearn_estimator(RuleBased())
     

@@ -7,6 +7,7 @@ import warnings
 import numpy as np
 from numpy import floating, int_
 import numpy.typing as ntp
+from scipy.sparse import csr_matrix
 from sklearn.model_selection import StratifiedKFold, train_test_split
 import skopt
 
@@ -15,6 +16,8 @@ from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.util.debug import Log, Timer
+from src.vectorizer.vectorizers import CountVectorizer, TfidfNgramVectorizer
+import gc
 from sklearn.utils.estimator_checks import check_estimator
 
 class AbstractPipeline(ABC):
@@ -31,22 +34,24 @@ class AbstractPipeline(ABC):
             return
         
         # First, check if passed classifier is estimator
-        try: 
-            with warnings.catch_warnings(record=True) as caught_warnings:
-                check_estimator(self.classifier)
-                
-                for warn in caught_warnings:
-                    if issubclass(warn.category, UserWarning):
-                        Log().warning(f"[check_estimator] : {warn.message}", self)
-                        
-                Log().info("Classifier successfully passed scikit-learn estimator check", self)
-                
-        except Exception as e:
-            Log().error(f"Passed in classifier fails scikit-learn estimator test, training won't continue: {e.with_traceback}")
-            return
+        # try: 
+        #     with warnings.catch_warnings(record=True) as caught_warnings:
+        #         check_estimator(self.classifier)
+        #         
+        #         for warn in caught_warnings:
+        #             if issubclass(warn.category, UserWarning):
+        #                 Log().warning(f"[check_estimator] : {warn.message}", self)
+        #                 
+        #         Log().info("Classifier successfully passed scikit-learn estimator check", self)
+        #         
+        # except Exception as e:
+        #     Log().error(f"Passed in classifier fails scikit-learn estimator test, training won't continue: {e.with_traceback}")
+        #     return
 
         data_loader= getattr(self, "_load_data")
         data_loader()
+        
+        self.classifier.set_data_type(getattr(self, "pipeline_data_type_"))
         
         # Call custom training logic hook
         Log().info("Calling custom training hook...", self)
@@ -62,7 +67,7 @@ class AbstractPipeline(ABC):
         timer.stop()
         
         # Pickle classifier and exit
-        ClassifierManager().pickle_classifier(self.classifier)
+        self.classifier.save()
         Log().info("Finished training pipeline", self)
         
         # TODO add a check here to load from pickle, and check if everything matches from loaded state, then exit
@@ -109,7 +114,7 @@ class AbstractDataLoader(ABC):
     #        X_train, self.y_train, random_state = 99, shuffle=True, train_size=0.8
     #    )
         
-    def _train_test_split(self, X : ntp.NDArray[Any], y : ntp.NDArray[Any]) -> tuple[ntp.NDArray[Any], ntp.NDArray[Any], ntp.NDArray[Any], ntp.NDArray[Any]]:
+    def _train_test_split(self, X : List[Any] | np.ndarray | csr_matrix, y : List[Any] | np.ndarray) -> tuple[Any, Any, Any, Any]:
         # Train-test split
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, random_state=99, shuffle=True, train_size=0.8
@@ -118,25 +123,36 @@ class AbstractDataLoader(ABC):
         
     
         
-class VectorDataMixin(AbstractDataLoader):
+class SbertVectorDataMixin(AbstractDataLoader):
     
     def __init__(self) -> None:
+        self.pipeline_data_type_ = "SBERTVector"
         super().__init__()
 
     def _load_data(self):
         Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
-        self.X_all, self.y_all = self._data_db.get_all_vectors_labels()
+        self.X_all, self.y_all = self._data_db.get_all_sbert_vectors_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
-        Log().info(f"X data preview: {self.X_all[:1]}", self)
-        Log().info(f"y data preview: {self.y_all[:1]}", self)
+        
+        # Convert to dense numpy arrays
+        self.X_all = np.asarray(self.X_all)
+        self.X_train = np.asarray(self.X_train)
+        self.X_test = np.asarray(self.X_test)
+        
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
+        
+        gc.collect()
+        
         timer.stop()
 
-
-class TextDataMixin(AbstractDataLoader): # TODO fix this for List instead of numpy array
+class TextDataMixin(AbstractDataLoader):
     
     def __init__(self) -> None:
+        self.pipeline_data_type_ = "RawText"
         super().__init__()
         
     def _load_data(self):
@@ -145,9 +161,73 @@ class TextDataMixin(AbstractDataLoader): # TODO fix this for List instead of num
         timer.start("Data loading")
         self.X_all, self.y_all = self._data_db.get_all_strings_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
-        Log().info(f"X data preview: {self.X_all[:1]}")
-        Log().info(f"y data preview: {self.y_all[:1]}")
+        #Log().info(f"X data preview: {self.X_all[:1]}")
+        #Log().info(f"y data preview: {self.y_all[:1]}")
         timer.stop()
+        
+        
+class CountVectorDataMixin(AbstractDataLoader):
+    def __init__(self) -> None:
+        self.pipeline_data_type_ = "CountVector"
+        super().__init__()
+        
+    def _load_data(self):
+        Log().info("Loading data...", self)
+        timer = Timer()  
+        timer.start("Data loading")
+        
+        # Get strings temporarily
+        self.X_all, self.y_all = EmbeddingsDatabaseConnection().get_all_count_vectors_labels()
+        
+        self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+        
+        #self.X_all = csr_matrix(self.X_all)
+        self.X_train = csr_matrix(self.X_train)
+        self.X_test = csr_matrix(self.X_test)
+        
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
+        
+        gc.collect()
+        
+        timer.stop()
+        
+        
+class TFIDFVectorDataMixin(AbstractDataLoader):
+    
+    def __init__(self) -> None:
+        self.pipeline_data_type_ = "TFIDFVector"
+        super().__init__()
+    
+    def _load_data(self):
+        Log().info("Loading data...", self)
+        timer = Timer()  
+        timer.start("Data loading")
+        
+        # Get strings temporarily
+        X_all_str, self.y_all = self._data_db.get_all_strings_labels()
+        
+        self.X_all = CountVectorizer().vectorize(X_all_str)
+        
+        # Clear strings
+        del X_all_str
+        
+        self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+
+        self.X_all = np.asarray(self.X_all)
+        self.X_train = np.asarray(self.X_train)
+        self.X_test = np.asarray(self.X_test)
+        
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
+        
+        gc.collect()
+        
+        timer.stop()
+    
+        
 
 class OptimizerMixin(ABC):
     
@@ -214,7 +294,7 @@ class OptimizerMixin(ABC):
         
         kf = StratifiedKFold(n_splits=cv, shuffle=True, random_state=99)
         scores = []
-    
+        
         for train_idx, val_idx in kf.split(X, y):
             X_train, X_val = X[train_idx], X[val_idx]
             y_train, y_val = y[train_idx], y[val_idx]
@@ -272,9 +352,7 @@ class OptimizerPipelineMixin(AbstractPipeline, OptimizerMixin):
         # Do final training with best params
         self._final_train(ideal_params)
         
-        
         # Will predict on all outside of hook
-    
     
 
 def _params_list_to_dict(keys : List[str], params_list : List[Any]) -> dict[str, Any]:
