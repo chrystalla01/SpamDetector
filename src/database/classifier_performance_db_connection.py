@@ -1,4 +1,5 @@
 
+import os
 import sqlite3
 from typing import Any, List
 
@@ -8,6 +9,7 @@ class ClassifierPerformanceDatabaseConnection():
     """
     
     def __init__(self, database_dir : str, database_name : str) -> None:
+        path = os.path.join(database_dir, database_name + ".sqlite3")
         self.connection = sqlite3.connect(database_dir + "/" + database_name + ".sqlite3")
         self.cursor = self.connection.cursor()
         
