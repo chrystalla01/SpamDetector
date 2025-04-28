@@ -4,6 +4,7 @@
 #
 # License: BSD 3 clause
 
+import os
 import numpy as np
 from sklearn.utils.validation import check_is_fitted
 
@@ -44,6 +45,9 @@ class FaissKNNClassifier:
 
         For more information see: https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index
 
+    index_file_path : str (Default = None)
+        Path to save/load the FAISS index. If None, the index is kept in memory.
+
     n_cells : int (Default = 100)
         Number of voronoi cells. Only used when algorithm=='voronoi'.
 
@@ -62,12 +66,14 @@ class FaissKNNClassifier:
                  n_neighbors=5,
                  n_jobs=None,
                  algorithm='brute',
+                 index_file_path=None,
                  n_cells=100,
                  n_probes=1):
 
         self.n_neighbors = n_neighbors
         self.n_jobs = n_jobs
         self.algorithm = algorithm
+        self.index_file_path = index_file_path
         self.n_cells = n_cells
         self.n_probes = n_probes
 
@@ -180,8 +186,18 @@ class FaissKNNClassifier:
         X = np.atleast_2d(X).astype(np.float32)
         X = np.ascontiguousarray(X)
         d = X.shape[1]  # dimensionality of the feature vector
-        self._prepare_knn_algorithm(X, d)
-        self.index_.add(X)
+        
+        # If index_path is provided, try to load existing index
+        if self.index_file_path is not None and os.path.exists(self.index_file_path):
+            self.index_ = self.faiss.read_index(self.index_file_path)
+        else:
+            self._prepare_knn_algorithm(X, d)
+            self.index_.add(X)
+            # Save index if path is provided
+            if self.index_file_path is not None:
+                os.makedirs(os.path.dirname(self.index_file_path), exist_ok=True)
+                self.faiss.write_index(self.index_, self.index_file_path)
+        
         self.y_ = y
         self.n_classes_ = np.unique(y).size
         return self

@@ -182,10 +182,6 @@ class BaseDES(BaseDS):
         elif self.voting == 'soft':
             predicted_proba = aggregate_proba_ensemble_weighted(
                 probabilities, competences)
-        elif self.voting == 'cluster':
-            pass
-        elif self.voting == 'meta':
-            pass
         return predicted_proba
 
     def _hybrid(self, competences, predictions, probabilities):

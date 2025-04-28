@@ -234,7 +234,24 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         predicted_label : array of shape (n_samples)
             The predicted label for each query
         """
-        pass
+        if self.voting == 'hard':
+            # Majority voting
+            votes = np.sum(predictions, axis=1)
+            return np.argmax(votes, axis=1)
+        elif self.voting == 'soft':
+            # Average probabilities
+            avg_proba = np.mean(probabilities, axis=1)
+            return np.argmax(avg_proba, axis=1)
+        elif self.voting == 'cluster':
+            # Cluster-based voting
+            # TODO: Implement cluster voting logic here
+            pass
+        elif self.voting == 'meta':
+            # Meta-classifier voting
+            # TODO: Implement meta-classifier voting logic here
+            pass
+        else:
+            raise ValueError("Invalid voting mechanism. Must be 'hard', 'soft', 'cluster', or 'meta'")
 
     @abstractmethod
     def predict_proba_with_ds(self, predictions, probabilities,

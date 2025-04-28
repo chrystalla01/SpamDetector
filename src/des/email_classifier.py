@@ -3,15 +3,11 @@ import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
 import numpy as np
-import faiss
-from deslib.des.knora_e import KNORAE
-from deslib.des.knora_u import KNORAU
-
+from lib.deslib.des.knora_e import KNORAE
+from lib.deslib.des.knora_u import KNORAU
+from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
-from src.des.voting_mechanisms import apply_voting_mechanism
-#from src.scripts.dataset_processor import embed_emails
-from src.des.faiss_index_manager import FaissIndexManager
 
 def load_training_data():
     """
@@ -22,7 +18,7 @@ def load_training_data():
     """
     db_connection = EmbeddingsDatabaseConnection()
     
-    return db_connection.get_all_vectors_labels()
+    return db_connection.get_all_sbert_vectors_labels()
 
 def load_classifiers():
     """
@@ -33,34 +29,28 @@ def load_classifiers():
     """
     cm = ClassifierManager()
     classifiers = cm.get_all_classifiers()
-    return classifiers
+    # TODO remove this once  rule-based is ready
+    return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower()}
 
-def nearest_oracle_selector(X_train, y_train, email_vector, knora_version, k):
-    if knora_version == 'knora-e':
-        kne = KNORAE(pool_classifiers=load_classifiers(), k=k)
-        kne.fit(X_train, y_train)
-        return kne
-    elif knora_version == 'knora-u':
-        knu = KNORAU(pool_classifiers=load_classifiers(), k=k)
-        knu.fit(X_train, y_train)
-        return knu
-    else:
-        raise ValueError(f"Invalid KNORA version: {knora_version}")
-
-def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_version='knora-e'):
+def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_version='knora-e'):
     """
-    Classify an email as spam or ham using Dynamic Ensemble Selection with FAISS
+    Classify an email as spam or ham using Dynamic Ensemble Selection with FAISS for the nearest neighbors
     
     Args:
         non_embedded_email: The raw email text to be classified
-        k: Number of nearest neighbors to consider for DES
+        k: Number of nearest neighbors to consider for KNORA selection and voting (must be > 1)
         voting_mechanism: Voting mechanism to use on the selected classifiers' predictions
         knora_version: Version of KNORA to use ('knora-e' or 'knora-u')
         
     Returns:
         dict: Classification result with details
     """
-    # Embed the email using the embedder from vectorizers.py
+    # Ensure k is at least 2
+    if k < 2:
+        k = 2
+        print("Warning: k must be > 1 for KNORA -> setting k to 2.")
+    
+    # Embed the email using SBERT
     from src.vectorizer.vectorizers import SBertEmbedder
     vectorizer = SBertEmbedder()
     email_vector = vectorizer.vectorize(non_embedded_email)
@@ -73,63 +63,48 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard_vote', knora_
             "error": "No training data available"
         }
     
+    # Set up index path
+    index_dir = os.path.join(os.path.dirname(__file__), 'faiss_indices')
+    os.makedirs(index_dir, exist_ok=True)
+    index_path = os.path.join(index_dir, f'email_classifier_{knora_version}_{k}.index')
+    
+    # Load and prepare classifiers
     classifiers = load_classifiers()
-    if not classifiers:
-        return {
-            "classification": "unknown",
-            "confidence": 0.0,
-            "error": "No classifiers available"
-        }
+    fitted_classifiers = []
+    for name, clf in classifiers.items():
+        if not clf.__sklearn_is_fitted__():
+            clf.fit(X_train, y_train)
+        fitted_classifiers.append(clf)
     
-    # Prepare email vector as a numpy array (needed for FAISS)
-    if not isinstance(email_vector, np.ndarray):
-        email_vector = np.array(email_vector)
+    if len(fitted_classifiers) < 2:
+        raise ValueError(f"Need at least 2 classifiers for KNORA but only have {len(fitted_classifiers)}")
     
-    if email_vector.ndim == 1:
-        email_vector = email_vector.reshape(1, -1)
+    # Create the appropriate KNORA classifier with FAISS KNN
+    if knora_version == 'knora-e':
+        knora = KNORAE(
+            pool_classifiers=fitted_classifiers,
+            k=k,
+            knn_classifier='faiss',
+            voting=voting_mechanism
+        )
+    else:
+        knora = KNORAU(
+            pool_classifiers=fitted_classifiers,
+            k=k,
+            knn_classifier='faiss',
+            voting=voting_mechanism
+        )
     
-    index_manager = FaissIndexManager()
+    # Fit the classifier
+    knora.fit(X_train, y_train)
     
-    try:
-        index_manager.load_index()
-    except FileNotFoundError:
-        index_manager.create_index(X_train)
+    # Get prediction
+    pred = knora.predict(email_vector.reshape(1, -1))
     
-    # Get the appropriate KNORA selector based on the inputted version
-    try:
-        knora_selector = nearest_oracle_selector(X_train, y_train, email_vector, knora_version, k=k)
-    except ValueError as e:
-        return {
-            "classification": "unknown",
-            "confidence": 0.0,
-            "error": str(e)
-        }
-    
-    # Override the k-neighbors function with FAISS results
-    knora_selector._get_region_competence = lambda query: index_manager.search(query, knora_selector.k)
-    
-    # Selects classifiers for the specific email
-    selected_indices = knora_selector.select(email_vector)
-    
-    # Use all classifiers if no DES was selected
-    if len(selected_indices) == 0:
-        selected_indices = list(range(len(classifiers)))
-    
-    # Predictions from all classifiers
-    all_predictions = []
-    for clf in classifiers:
-        pred = clf.predict(email_vector)[0]
-        all_predictions.append(pred)
-    
-    # Predictions from selected classifiers for voting
-    selected_predictions = [all_predictions[i] for i in selected_indices]
-    
-    final_pred, confidence = apply_voting_mechanism(selected_predictions, voting_mechanism=voting_mechanism)
-    
-    # Convert numeric prediction to label
-    if final_pred == 0:
+    # Convert numeric prediction to email label
+    if pred[0] == 0:
         label = "ham"
-    elif final_pred == 1:
+    elif pred[0] == 1:
         label = 'spam'
-            
+    
     return label
