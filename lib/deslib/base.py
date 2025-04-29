@@ -42,7 +42,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                  safe_k=None, IH_rate=0.30, needs_proba=False,
                  random_state=None, knn_classifier='knn',
                  knn_metric='minkowski', DSEL_perc=0.5, knne=False, n_jobs=-1,
-                 voting=None):
+                 voting=None, knn_options=None):
 
         self.pool_classifiers = pool_classifiers
         self.k = k
@@ -58,6 +58,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.knne = knne
         self.n_jobs = n_jobs
         self.voting = voting
+        self.knn_options = knn_options if knn_options is not None else {}
 
         # Check optional dependency
         if knn_classifier == 'faiss' and not faiss_knn_wrapper.is_available():
@@ -562,9 +563,12 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                                           metric=metric,
                                           metric_params=metric_params)
         elif self.knn_classifier == 'faiss':
+            # Create FaissKNNClassifier with our options
             knn_class = functools.partial(
                 faiss_knn_wrapper.FaissKNNClassifier,
-                n_jobs=self.n_jobs, algorithm="brute")
+                n_jobs=self.n_jobs, 
+                algorithm="brute", 
+                **self.knn_options)
         elif callable(self.knn_classifier):
             knn_class = self.knn_classifier
         else:

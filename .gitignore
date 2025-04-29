@@ -31,3 +31,6 @@ ENV/
 
 # Data files
 #*.sqlite3
+
+# FAISS indices
+*.index

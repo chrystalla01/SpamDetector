@@ -3,11 +3,19 @@ import os
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
 import numpy as np
+import gdown
 from lib.deslib.des.knora_e import KNORAE
 from lib.deslib.des.knora_u import KNORAU
 from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
+from src.util.debug import Log
+
+# Google Drive file IDs for FAISS indices
+FAISS_INDICES = {
+    'e_2': '1WgTfKr_dMakXPIuXxNle4BGGrsnZ5vqz',
+    'brute_2': '19zuPp1ymwqF8NcdhDBCqv9c8LnXuxuQ6',
+}   
 
 def load_training_data():
     """
@@ -31,6 +39,47 @@ def load_classifiers():
     classifiers = cm.get_all_classifiers()
     # TODO remove this once  rule-based is ready
     return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower()}
+
+def download_faiss_index(knora_version, k):
+    """
+    Downloads a FAISS index from Google Drive if it doesn't exist locally.
+    
+    Args:
+        knora_version: The KNORA version (e.g. 'knora-e')
+        k: The k value for nearest neighbors
+        
+    Returns:
+        str: Path to the index file
+    """
+    # Set up index path
+    index_dir = os.path.join(os.path.dirname(__file__), 'faiss_indices')
+    os.makedirs(index_dir, exist_ok=True)
+    
+    # Ensure format is correct
+    version_key = knora_version.replace('knora-', '')
+    index_key = f"{version_key}_{k}"
+    index_path = os.path.join(index_dir, f'email_classifier_{knora_version}_{k}.index')
+    
+    # Download from gdrive if needed
+    if not os.path.exists(index_path):
+        if index_key in FAISS_INDICES:
+            Log().info(f"Downloading FAISS index for {index_key} from Google Drive...", __name__)
+            print(f"\n[DEBUG] *** DOWNLOADING INDEX {index_key} FROM GOOGLE DRIVE ***")
+            print(f"[DEBUG] File doesn't exist locally: {index_path}")
+            print(f"[DEBUG] Using Google Drive ID: {FAISS_INDICES[index_key]}")
+            url = f"https://drive.google.com/uc?id={FAISS_INDICES[index_key]}"
+            download_success = gdown.download(url, index_path, quiet=False)
+            print(f"[DEBUG] Download success: {download_success}")
+            print(f"[DEBUG] File exists after download: {os.path.exists(index_path)}")
+            print(f"[DEBUG] File size: {os.path.getsize(index_path) if os.path.exists(index_path) else 0} bytes\n")
+        else:
+            Log().info(f"No pre-built FAISS index found for {index_key}. Will build from scratch.", __name__)
+            print(f"\n[DEBUG] *** NO PRE-BUILT INDEX FOUND FOR {index_key} ***")
+            print(f"[DEBUG] Will build from scratch during knora.fit() call")
+    else:
+        print(f"[DEBUG] Using existing local index: {index_path}")
+    
+    return index_path
 
 def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_version='knora-e'):
     """
@@ -63,10 +112,8 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
             "error": "No training data available"
         }
     
-    # Set up index path
-    index_dir = os.path.join(os.path.dirname(__file__), 'faiss_indices')
-    os.makedirs(index_dir, exist_ok=True)
-    index_path = os.path.join(index_dir, f'email_classifier_{knora_version}_{k}.index')
+    # Download FAISS index if needed and get the path
+    index_path = download_faiss_index(knora_version, k)
     
     # Load and prepare classifiers
     classifiers = load_classifiers()
@@ -79,20 +126,22 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
     if len(fitted_classifiers) < 2:
         raise ValueError(f"Need at least 2 classifiers for KNORA but only have {len(fitted_classifiers)}")
     
-    # Create the appropriate KNORA classifier with FAISS KNN
+    # Create the appropriate KNORA classifier with our configured FAISS KNN
     if knora_version == 'knora-e':
         knora = KNORAE(
             pool_classifiers=fitted_classifiers,
             k=k,
             knn_classifier='faiss',
-            voting=voting_mechanism
+            voting=voting_mechanism,
+            knn_options={'index_file_path': index_path}
         )
     else:
         knora = KNORAU(
             pool_classifiers=fitted_classifiers,
             k=k,
             knn_classifier='faiss',
-            voting=voting_mechanism
+            voting=voting_mechanism,
+            knn_options={'index_file_path': index_path}
         )
     
     # Fit the classifier

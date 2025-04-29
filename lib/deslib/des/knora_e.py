@@ -94,7 +94,7 @@ class KNORAE(BaseDES):
     n_jobs : int, default=-1
         The number of parallel jobs to run. None means 1 unless in
         a joblib.parallel_backend context. -1 means using all processors.
-        Doesn’t affect fit method.
+        Doesn't affect fit method.
 
     References
     ----------
@@ -106,8 +106,8 @@ class KNORAE(BaseDES):
     of classifiers—a comprehensive review."
     Pattern Recognition 47.11 (2014): 3665-3680
 
-    R. M. O. Cruz, R. Sabourin, and G. D. Cavalcanti, “Dynamic classifier
-    selection: Recent advances and perspectives,”
+    R. M. O. Cruz, R. Sabourin, and G. D. Cavalcanti, "Dynamic classifier
+    selection: Recent advances and perspectives,"
     Information Fusion, vol. 41, pp. 195 – 216, 2018.
 
     """
@@ -115,7 +115,7 @@ class KNORAE(BaseDES):
     def __init__(self, pool_classifiers=None, k=7, DFP=False, with_IH=False,
                  safe_k=None, IH_rate=0.30, random_state=None,
                  knn_classifier='knn', knn_metric='minkowski', knne=False,
-                 DSEL_perc=0.5, n_jobs=-1, voting='hard'):
+                 DSEL_perc=0.5, n_jobs=-1, voting='hard', knn_options=None):
 
         super(KNORAE, self).__init__(pool_classifiers=pool_classifiers,
                                      k=k,
@@ -130,6 +130,7 @@ class KNORAE(BaseDES):
                                      DSEL_perc=DSEL_perc,
                                      n_jobs=n_jobs,
                                      voting=voting,
+                                     knn_options=knn_options
                                      )
 
     def estimate_competence(self, competence_region, distances=None,
