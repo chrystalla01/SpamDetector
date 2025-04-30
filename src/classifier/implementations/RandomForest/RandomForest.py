@@ -10,7 +10,6 @@ import os
 import pickle
 from typing import Dict
 import copy
-from src.classifier.trainer.pipeline import BayesianTextTrainerPipeline
 
 
 class RandomForest(AbstractClassifier):
@@ -83,6 +82,10 @@ classifier = RandomForestSK()
 pickle.dumps(classifier)
 
 if __name__ == "__main__":
+    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
+    from src.classifier.trainer.pipeline import GridSearchCVPipeline
+    from src.classifier.trainer.pipeline import GBRTPipeline
+
     hyperparameter_space = [
         Integer(50, 100, name='n_estimators'),
         Integer(3, 10, name='max_depth'),
@@ -105,4 +108,8 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"Pickling failed: {e}")
 
-    BayesianTextTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=1).train()
+BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=1).train()
+    
+#GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=-1, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
+    
+#GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()

@@ -44,13 +44,14 @@ class LogisticRegression(AbstractClassifier):
 
 if __name__ == "__main__":
     # Import should be here to avoid circular import issue when : pipeline is initializing classifier -> classifier imports pipeline -> [x] pipeline is partially initialized
-    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline
-    
+    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
+    from src.classifier.trainer.pipeline import GridSearchCVPipeline
+    from src.classifier.trainer.pipeline import GBRTPipeline
     # Set Hyperparameter space 
     hyperparameter_space = [
             Categorical(['l2', 'l1'], name='penalty'),   
             Real(37, 50, prior='log-uniform', name='C'),
-            Categorical(['liblinear'], name='solver'),
+            Categorical(['liblinear', 'newton-cholesky'], name='solver'),
             Integer(4000, 7000, prior='log-uniform', name='max_iter')
         ]
     
@@ -58,9 +59,9 @@ if __name__ == "__main__":
     classifier = LogisticRegression(random_state=99)
     
     # Call trainer
-    BayesianSbertTrainerPipeline(classifier=classifier, hyperparameter_space=hyperparameter_space, invalid_param_penalty=0.15, n_calls=10).train()
+    #BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     
-    #GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
+    GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
     
     #GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     
