@@ -1,34 +1,18 @@
-
-
-import collections
-from typing import Any, Dict, List, Self, Tuple, cast
+from typing import Any, Dict, Self
 import numpy as np
 from numpy import dtype, float64, int_
 from numpy.typing import NDArray
 from scipy import sparse
-from sklearn.base import BaseEstimator
-from sklearn.ensemble import VotingClassifier
+from sklearn.base import check_X_y, check_array, check_is_fitted
+from sklearn.utils.multiclass import unique_labels
 from sklearn.metrics import accuracy_score
-from sklearn.multiclass import OneVsRestClassifier
-from src.classifier.base import AbstractClassifier
-#from src.vectorizer.vectorizers import CountVectorizer, InterpretableVectorizerMixin
-
-import collections.abc
-import collections
-import six
-import sklearn
-import sys
 
 from src.util.debug import Log
 
-collections.Iterable = collections.abc.Iterable # type: ignore
-
-sys.modules['sklearn.externals.six'] = six
-
-from skrules import SkopeRules
+from src.classifier.base import AbstractClassifier
+from src.vectorizer.vectorizers import CountVectorizer
 
 from imodels import RuleFitClassifier
-
 
 class RuleBased(AbstractClassifier):
     
@@ -38,35 +22,79 @@ class RuleBased(AbstractClassifier):
         self.tree_size = tree_size
         self.max_rules = max_rules
         self.ensemble_voting = ensemble_voting
-        
-    def _predict(self, X: NDArray) -> NDArray:
-        return super()._predict(X)
     
-    def _predict_proba(self, X: NDArray) -> NDArray:
+    # Override
+    def predict(self, X) -> NDArray[int_]:
+        check_is_fitted(self)
+        return self._predict(check_array(X, accept_sparse=True, accept_large_sparse=True))
+    
+    def _predict(self, X) -> NDArray:
+        return np.asarray(self.model_.predict(X))
+    
+    # Override
+    def predict_proba(self, X) -> NDArray[float64]:
+        check_is_fitted(self)
+        return self._predict_proba(check_array(X, accept_sparse=True, accept_large_sparse=True))
+    
+    def _predict_proba(self, X) -> NDArray[float64]:
         probs = self.model_.predict_proba(X)
         return np.asarray(probs, dtype=np.float64)
     
-    def _fit_init(self) -> None:
-        # Init estimators in ensemble
-        self._estimators = cast(
-            List[Tuple[str, BaseEstimator]], [(f"rulefit_{i}", RuleFitClassifier(
-                random_state=99,
-                n_estimators=self.n_estimators,
-                max_rules=self.max_rules,
-                tree_size=self.tree_size
-            )) for i in range(self.n_estimators_ensemble)])
+    # Override
+    def fit(self, X, y) -> Self:
+        """Method to train the classifier on passed in data and labels
         
-        # Init ensemble, wrapped in a oneVsRestClassifier
-        self.model_ = OneVsRestClassifier(VotingClassifier(estimators=self._estimators, voting=self.ensemble_voting)) # type: ignore
+        Args:
+            X (NDArray[Any]): array of training data (email vectors)
+            y (NDArray[Any]): array of training data labels (true (spam) and false (ham) values) 
+            
+        Returns:
+            Self : Trained instance of this concrete classifier
+        """
+        # Make sure to only initialize once if fit is called multiple times
+        if getattr(self, "_initialized", False) is False:
+            self._fit_universal_init()
+            self._fit_init()
+            self._initialized = True
+        
+        # Necessary check to convert passed in variation of list to numpy arrays
+        X, y = check_X_y(X, y, accept_sparse=True, accept_large_sparse=True)
+        
+        self.n_features_in_ = X.shape[1] # self.n_features_in_ is *necessary* to assign
+        
+        # Discover unique class labels for DESLib
+        self.classes_ = unique_labels(y)
+        
+        # Call fit training implementation delegated to concrete classifier
+        return self._fit_train(X, y)
     
-    def _fit_train(self, X: NDArray, y: NDArray) -> Self:
-        Log().debug(f"Fitting on {X}, {y}")
+    def _fit_init(self) -> None:
+        ## Init estimators in ensemble
+        #self._estimators = cast(
+        #    List[Tuple[str, BaseEstimator]], [(f"rulefit_{i}", RuleFitClassifier(
+        #        random_state=99,
+        #        n_estimators=self.n_estimators,
+        #        max_rules=self.max_rules,
+        #        tree_size=self.tree_size
+        #    )) for i in range(self.n_estimators_ensemble)])
+        #
+        ## Init ensemble
+        #self.model_ = VotingClassifier(estimators=self._estimators, voting=self.ensemble_voting) # type: ignore
+        self.model_ = RuleFitClassifier(
+            random_state=99,
+            n_estimators=self.n_estimators,
+            max_rules=self.max_rules,
+            tree_size=self.tree_size
+        )
+        
+        self.model_.feature_names = CountVectorizer().get_feature_names()
+    
+    def _fit_train(self, X, y) -> Self:
         self.model_.fit(X, y)
         return self
     
-    def score(self, X: NDArray, y: NDArray) -> float:
-        y_pred = self.model_.predict(X)
-        return float(accuracy_score(y, y_pred))
+    def score(self, X, y) -> float:
+        return float(accuracy_score(y, np.asarray(self.model_.predict(X))))
     
     def _set_params(self: Any, **params) -> Any:
         if getattr(self, "model_", None) is not None:
@@ -82,35 +110,31 @@ class RuleBased(AbstractClassifier):
     def _get_state_hook(self, state) -> None:
         pass
     
+    #def get_rules(self) -> List[str]:
+    #    if getattr(self, "model_", None) is not None:
+    #        rules = [
+    #            () 
+    #            for name, estimator in self._estimators]
+    #
+    #def _get_rules_from_estimator(self, estimator : Tuple[str, RuleFitClassifier]) -> DataFrame:
+    #    Log().debug(f"Getting rules from {estimator[0]}", self)
+    #    return estimator[1]._get_rules()  # type: ignore
+        
+    
 if __name__ == "__main__":
-    model = RuleBased()
-    #from sklearn.utils._testing import assert_allclose
-    #probs_original = model.predict_proba()
-    #model_unpickled = pickle.loads(pickle.dumps(model))
-    #probs_after = model_unpickled.predict_proba(X_test)
-
-    #assert_allclose(probs_original, probs_after)
-    from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-    import cloudpickle as pickle
-    from sklearn.utils._testing import assert_allclose
-    from src.vectorizer.vectorizers import CountVectorizer
+    from skopt.space import Real, Categorical, Integer
+    from src.classifier.trainer.pipeline import BayesianTextTrainerPipeline, SbertTrainerPipeline, CountTrainerPipeline
     
-    db_conn = EmbeddingsDatabaseConnection()
-
-    X, y = db_conn.get_all_strings_labels()
-    X = CountVectorizer().vectorize(X[44000:45000])
+    hyperparameter_space = [
+        Integer(1, 40, name='n_estimators'),
+        Integer(2, 40, prior='log-uniform', name='tree_size'),
+        #Categorical(['hard', 'soft'], name='ensemble_voting'),
+        Integer(30, 5000, prior='log-uniform', name='max_rules')
+    ]
     
-    est = RuleBased()
-    est.fit(np.asarray(X[44000:45000]), y[:44000:45000])
+    classifier = RuleBased()
+    CountTrainerPipeline(classifier=classifier).train()
+    
 
-    probs_before = est.predict_proba(np.asarray(X[44000:45000]))
-    Log().debug(f"BEFORE: {type(probs_before)}, {probs_before.dtype}")
-
-    est_unpickled = pickle.loads(pickle.dumps(est))
-
-    probs_after = est_unpickled.predict_proba(np.asarray(X[44000:45000]))
-    Log().debug(f"AFTER: {type(probs_after)}, {probs_after.dtype}")
-
-    assert_allclose(probs_before, probs_after)
     
     
