@@ -1,4 +1,3 @@
-
 from typing import Any, Dict, List
 
 import numpy as np
@@ -155,5 +154,9 @@ class SbertTrainerPipeline(_AbstractOptimizerlessPipeline, SbertVectorDataMixin)
     def __init__(self, classifier: AbstractClassifier[Any]) -> None:
         super().__init__(classifier)
         
+class TextTrainerPipeline(_AbstractOptimizerlessPipeline, TextDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any]) -> None:
+        super().__init__(classifier)
 
     

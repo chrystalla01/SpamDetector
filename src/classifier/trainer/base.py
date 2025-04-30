@@ -1,5 +1,3 @@
-
-
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 import warnings
@@ -87,9 +85,14 @@ class AbstractPipeline(ABC):
         
         # Predict for each datapoint ant write to database (maintains original data order from embedding db)
         for x, y in zip(X_all, y_all):
-            x = x.reshape(1, -1)
-            result : ntp.NDArray[int_] = self.classifier.predict(x)
-            self.classifier.add_prediction_info(True if result[[0]] == 1 else False, True if y == 1 else False)
+            # Skip reshape if x is a string (raw email)
+            if isinstance(x, str):
+                result = self.classifier.predict([x])
+            else:
+                x = x.reshape(1, -1)
+                result = self.classifier.predict(x)
+            
+            self.classifier.add_prediction_info(True if result[0] == 1 else False, True if y == 1 else False)
 
         
 class AbstractDataLoader(ABC):
