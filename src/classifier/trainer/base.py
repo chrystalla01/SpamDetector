@@ -91,7 +91,6 @@ class AbstractPipeline(ABC):
             else:
                 x = x.reshape(1, -1)
                 result = self.classifier.predict(x)
-            
             self.classifier.add_prediction_info(True if result[0] == 1 else False, True if y == 1 else False)
 
         
@@ -164,6 +163,15 @@ class TextDataMixin(AbstractDataLoader):
         timer.start("Data loading")
         self.X_all, self.y_all = self._data_db.get_all_strings_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+
+        # Convert to dense numpy arrays
+        self.X_all = np.asarray(self.X_all, dtype=object)
+        self.X_train = np.asarray(self.X_train, dtype=object)
+        self.X_test = np.asarray(self.X_test, dtype=object)
+
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
         #Log().info(f"X data preview: {self.X_all[:1]}")
         #Log().info(f"y data preview: {self.y_all[:1]}")
         timer.stop()
