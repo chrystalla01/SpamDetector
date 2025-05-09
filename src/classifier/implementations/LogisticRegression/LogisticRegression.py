@@ -43,26 +43,73 @@ class LogisticRegression(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
-    # Import should be here to avoid circular import issue when : pipeline is initializing classifier -> classifier imports pipeline -> [x] pipeline is partially initialized
-    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
-    from src.classifier.trainer.pipeline import GridSearchCVPipeline
-    from src.classifier.trainer.pipeline import GBRTPipeline
-    # Set Hyperparameter space 
+    # Import should be here to avoid circular import issues
+    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline, BayesianTextTrainerPipeline, BayesianCountTrainerPipeline
+    from src.classifier.trainer.pipeline import _AbstractGridSearchCVPipeline, _AbstractGBRTPipeline
+    from src.classifier.trainer.pipeline import SbertTrainerPipeline, TextTrainerPipeline, CountTrainerPipeline
+
+    
     hyperparameter_space = [
-            Categorical(['l2', 'l1'], name='penalty'),   
-            Real(37, 50, prior='log-uniform', name='C'),
-            Categorical(['liblinear', 'newton-cholesky'], name='solver'),
-            Integer(4000, 7000, prior='log-uniform', name='max_iter')
-        ]
+        Categorical(['l2', 'l1'], name='penalty'),
+        Real(37, 50, prior='log-uniform', name='C'),
+        Categorical(['liblinear', 'newton-cholesky'], name='solver'),
+        Integer(4000, 7000, prior='log-uniform', name='max_iter')
+    ]
+
     
-    # Pass hyperparam space and any classifier specific params
     classifier = LogisticRegression(random_state=99)
-    
-    # Call trainer
-    #BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
-    
-    GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
-    
-    #GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
-    
-    
+
+    # Choose appropriate trainer pipeline
+    BayesianSbertTrainerPipeline(
+        classifier=classifier,
+        hyperparameter_space=hyperparameter_space,
+        invalid_param_penalty=0.14,
+        n_calls=10
+    ).train()
+
+    # If you're using raw text:
+    # BayesianTextTrainerPipeline(
+    #     classifier=classifier,
+    #     hyperparameter_space=hyperparameter_space,
+    #     invalid_param_penalty=0.14,
+    #     n_calls=10
+    # ).train()
+    # If you're using count vectors:
+    # BayesianCountTrainerPipeline(
+    #     classifier=classifier,
+    #     hyperparameter_space=hyperparameter_space,
+    #     invalid_param_penalty=0.14,
+    #     n_calls=10
+    # ).train()
+
+    # For grid search create  custom class 
+    # class GridSearchSbertPipeline(_AbstractGridSearchCVPipeline, SbertVectorDataMixin):
+    #     def __init__(self, classifier, hyperparameter_space, n_jobs=6, grid_search_cv_folds=5, scoring='accuracy', n_catagories_from_ranges=5):
+    #         super().__init__(classifier, hyperparameter_space, grid_search_cv_folds, n_jobs, scoring, n_catagories_from_ranges)
+
+    # # For GBRT optimization create custom class
+    # class GBRTSbertPipeline(_AbstractGBRTPipeline, SbertVectorDataMixin):
+    #     def __init__(self, classifier, hyperparameter_space, invalid_param_penalty=0.3, n_calls=10, n_jobs=6):
+    #         super().__init__(classifier, hyperparameter_space, invalid_param_penalty, n_calls, n_jobs)
+
+    # # custom Grid Search pipeline
+    # GridSearchSbertPipeline(
+    #     classifier=classifier,
+    #     hyperparameter_space=hyperparameter_space,
+    #     n_jobs=8,
+    #     grid_search_cv_folds=8,
+    #     n_catagories_from_ranges=1
+    # ).train()
+
+    # # custom GBRT pipeline
+    # GBRTSbertPipeline(
+    #     classifier=classifier,
+    #     hyperparameter_space=hyperparameter_space,
+    #     invalid_param_penalty=0.14,
+    #     n_calls=10
+    # ).train()
+
+    # # If NO OPTIMIZATION is needed:
+    # # SbertTrainerPipeline(classifier=classifier).train()
+    # # TextTrainerPipeline(classifier=classifier).train()
+    # # CountTrainerPipeline(classifier=classifier).train()

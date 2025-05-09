@@ -40,6 +40,12 @@ class ClassifierManager(AbstractSingleton):
             return
 
         for classifier_name in os.listdir(base_path):
+            if classifier_name == "OneClassSVM":
+                continue
+            elif classifier_name =="SVM":
+                continue;
+            elif classifier_name == "LinkSourceAnalyzer":
+                continue
             dir_path = os.path.join(base_path, classifier_name)
             expected_file = os.path.join(dir_path, f"{classifier_name}.py")
 

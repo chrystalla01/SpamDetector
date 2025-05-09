@@ -34,6 +34,10 @@ class OneClassSVMClassifier(AbstractClassifier[Any]):
     def _predict(self, X: NDArray[Any]) -> NDArray[int]:
         """Predict whether the input data points are inliers (+1) or outliers (-1)."""
         return self.model.predict(X)
+    
+    def _init_db_connection(self) -> None:
+        """Dummy method for database connection initialization."""
+        pass
 
     def _predict_proba(self, X: NDArray[Any]) -> NDArray[float]:
 

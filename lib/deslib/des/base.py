@@ -7,6 +7,8 @@ from deslib.util.aggregation import (aggregate_proba_ensemble_weighted,
                                      sum_votes_per_class,
                                      get_weighted_votes)
 
+from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
+
 
 class BaseDES(BaseDS):
     """Base class for a Dynamic Ensemble Selection (DES).
@@ -41,6 +43,11 @@ class BaseDES(BaseDS):
                                       knn_options=knn_options)
         self.mode = mode
         self.voting = voting
+        super(BaseDES, self).__init__(..., knn_options=knn_options)
+        self.knn_options = knn_options  # Store knn_options
+
+        if self.knn_classifier == 'faiss':
+            self.knn_ = FaissKNNClassifier(**self.knn_options)  # Pass knn_options
 
     def classify_with_ds(self, predictions, probabilities=None,
                          competence_region=None, distances=None,
