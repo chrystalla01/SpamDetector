@@ -43,8 +43,7 @@ class BaseDES(BaseDS):
                                       knn_options=knn_options)
         self.mode = mode
         self.voting = voting
-        super(BaseDES, self).__init__(..., knn_options=knn_options)
-        self.knn_options = knn_options  # Store knn_options
+       
 
         if self.knn_classifier == 'faiss':
             self.knn_ = FaissKNNClassifier(**self.knn_options)  # Pass knn_options

@@ -130,7 +130,7 @@ class KNORAE(BaseDES):
                                      DSEL_perc=DSEL_perc,
                                      n_jobs=n_jobs,
                                      voting=voting,
-                                     #knn_options=knn_options
+                                     knn_options=knn_options
                                      )
 
     def estimate_competence(self, competence_region, distances=None,

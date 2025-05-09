@@ -172,6 +172,10 @@ class METADES(BaseDES):
                                       DSEL_perc=DSEL_perc,
                                       n_jobs=n_jobs,
                                       voting=voting)
+        if pool_classifiers is None:
+            pool_classifiers = []
+        elif pool_classifiers is ...:  # Check for ellipsis
+            raise ValueError("pool_classifiers cannot be an ellipsis ('...').")
 
         self.meta_classifier = meta_classifier
         self.Kp = Kp
