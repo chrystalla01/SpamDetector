@@ -110,7 +110,6 @@ class RuleBasedLinkClassifier(AbstractClassifier):
     def _score_url(self, url: str) -> float:
         score = 0.0
 
-        # Skip broken IPv6 URLs or malformed ones
         if url.count("[") != url.count("]"):
             return 0.0
         try:

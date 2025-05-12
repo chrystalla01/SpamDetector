@@ -22,6 +22,7 @@ class RuleBased(AbstractClassifier):
         self.tree_size = tree_size
         self.max_rules = max_rules
         self.ensemble_voting = ensemble_voting
+        self.set_data_type("count")
     
     # Override
     def predict(self, X) -> NDArray[int_]:
@@ -29,16 +30,18 @@ class RuleBased(AbstractClassifier):
         return self._predict(check_array(X, accept_sparse=True, accept_large_sparse=True))
     
     def _predict(self, X) -> NDArray:
+        X = self.preprocess_input(X)
         return np.asarray(self.model_.predict(X))
-    
+
     # Override
     def predict_proba(self, X) -> NDArray[float64]:
         check_is_fitted(self)
         return self._predict_proba(check_array(X, accept_sparse=True, accept_large_sparse=True))
     
     def _predict_proba(self, X) -> NDArray[float64]:
-        probs = self.model_.predict_proba(X)
-        return np.asarray(probs, dtype=np.float64)
+        X = self.preprocess_input(X)
+        return np.asarray(self.model_.predict_proba(X), dtype=np.float64)
+
     
     # Override
     def fit(self, X, y) -> Self:
@@ -90,8 +93,10 @@ class RuleBased(AbstractClassifier):
         self.model_.feature_names = CountVectorizer().get_feature_names()
     
     def _fit_train(self, X, y) -> Self:
+        X = self.preprocess_input(X)
         self.model_.fit(X, y)
         return self
+
     
     def score(self, X, y) -> float:
         return float(accuracy_score(y, np.asarray(self.model_.predict(X))))
@@ -109,6 +114,12 @@ class RuleBased(AbstractClassifier):
     
     def _get_state_hook(self, state) -> None:
         pass
+
+    def set_data_type(self, data_type: str):
+        if data_type not in {"count", "sbert", "raw"}:
+            raise ValueError(f"{self.__class__.__name__} does not support data type {data_type}")
+        self.data_type_ = data_type
+
     
     #def get_rules(self) -> List[str]:
     #    if getattr(self, "model_", None) is not None:

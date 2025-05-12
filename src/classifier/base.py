@@ -4,6 +4,7 @@ from numpy import int_, float64
 import cloudpickle
 import os
 import sys
+from sklearn.feature_extraction.text import CountVectorizer
 
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.utils.validation import check_X_y, check_array, check_is_fitted
@@ -225,3 +226,22 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
     def get_prediction_tuples(self) -> List[Any]:
         self._init_db_connection()
         return self.performance_database_connection_.get_datapointID_and_prediction()
+    def preprocess_input(self, X: Any) -> NDArray:
+        if not hasattr(self, "data_type_"):
+            raise RuntimeError(f"{self.__class__.__name__} has no data type set. Use set_data_type().")
+
+        if self.data_type_ == "raw":
+            vectorizer = CountVectorizer()
+            return vectorizer.fit_transform(X)
+
+        elif self.data_type_ == "count":
+            return X  # assume already vectorized
+
+        elif self.data_type_ == "sbert":
+            return X  # assume dense embeddings
+
+        elif self.data_type_ == "tfidf":
+            vectorizer = TfidfVectorizer()
+            return vectorizer.fit_transform(X)
+
+        raise ValueError(f"Unsupported data type: {self.data_type_}")
