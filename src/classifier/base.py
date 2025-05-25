@@ -226,22 +226,23 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
     def get_prediction_tuples(self) -> List[Any]:
         self._init_db_connection()
         return self.performance_database_connection_.get_datapointID_and_prediction()
-    def preprocess_input(self, X: Any) -> NDArray:
+    
+    def preprocess_input(self, x: Any) -> Any:
         if not hasattr(self, "data_type_"):
             raise RuntimeError(f"{self.__class__.__name__} has no data type set. Use set_data_type().")
 
-        if self.data_type_ == "raw":
-            vectorizer = CountVectorizer()
-            return vectorizer.fit_transform(X)
+        from src.vectorizer.vectorizers import CountVectorizer, TfidfNgramVectorizer, SBertEmbedder
 
-        elif self.data_type_ == "count":
-            return X  # assume already vectorized
+        if self.data_type_ == "RawText":
+            return x 
 
-        elif self.data_type_ == "sbert":
-            return X  # assume dense embeddings
+        elif self.data_type_ == "SBERTVector":
+            return SBertEmbedder().vectorize(x)
 
-        elif self.data_type_ == "tfidf":
-            vectorizer = TfidfVectorizer()
-            return vectorizer.fit_transform(X)
+        elif self.data_type_ == "CountVector":
+            return CountVectorizer().vectorize(x)
+
+        elif self.data_type_ == "TFIDFVector":
+            return TfidfNgramVectorizer().vectorize(x)
 
         raise ValueError(f"Unsupported data type: {self.data_type_}")
