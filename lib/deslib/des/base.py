@@ -142,7 +142,7 @@ class BaseDES(BaseDS):
                 distances=distances,
                 predictions=predictions)
         
-        if self.DFP:
+        if self.DFP and self.voting != 'meta':
             # FIRE-DES pruning.
             competences = competences * DFP_mask
 
@@ -159,28 +159,6 @@ class BaseDES(BaseDS):
 
         return predicted_proba
             
-    
-    def _raw_output_proba_vector(self, competences, predictions, probabilities):
-        """
-        Outputs raw, flattened vectors for meta-learning:
-        Shape: (n_samples, n_classifiers * (1 + n_classes))
-        Each classifier's contribution:
-            [competence, class_1_proba, ..., class_n_proba]
-        """
-        selected_classifiers = self.select(competences)
-
-        masked_probs = probabilities * selected_classifiers[:, :, np.newaxis]  # shape: (n_samples, n_classifiers, n_classes)
-
-        comp_expanded = competences[:, :, np.newaxis]
-
-        # Add competence of each classifier before its predicted class probabilities
-        combined = np.concatenate([comp_expanded, masked_probs], axis=2)  # shape: (n_samples, n_classifiers, 1 + n_classes)
-
-        combined_flat = combined.reshape((combined.shape[0], -1))
-        
-        Log().debug(f"Combined raw output: {combined_flat}")
-
-        return combined_flat
 
     def _dynamic_selection(self, competences, predictions, probabilities):
         """ Combine models using dynamic ensemble selection. """
@@ -193,8 +171,6 @@ class BaseDES(BaseDS):
             masked_proba = self._mask_proba(probabilities,
                                             selected_classifiers)
             predicted_proba = np.mean(masked_proba, axis=1)
-        elif self.voting == 'cluster':
-            pass
         elif self.voting == 'meta':
             pass
         return predicted_proba
@@ -209,6 +185,9 @@ class BaseDES(BaseDS):
         elif self.voting == 'soft':
             predicted_proba = aggregate_proba_ensemble_weighted(
                 probabilities, competences)
+        elif self.voting == 'meta':
+            self.metavoter.predict()
+            
         return predicted_proba
 
     def _hybrid(self, competences, predictions, probabilities):
@@ -219,11 +198,16 @@ class BaseDES(BaseDS):
             w_votes, _ = get_weighted_votes(votes, competences,
                                             np.arange(self.n_classes_))
             predicted_proba = w_votes / w_votes.sum(axis=1)[:, None]
-        else:
+        elif self.voting == 'soft':
             masked_proba = self._mask_proba(probabilities,
                                             selected_classifiers)
             predicted_proba = aggregate_proba_ensemble_weighted(
                 masked_proba, competences)
+        elif self.voting == 'meta':
+            
+            
+            
+            self.metavoter.predict()
         return predicted_proba
 
     @staticmethod

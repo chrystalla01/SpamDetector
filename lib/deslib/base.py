@@ -19,6 +19,7 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import LabelEncoder, normalize
 from sklearn.utils.validation import (check_X_y, check_is_fitted, check_array,
                                       check_random_state)
+from sklearn.exceptions import NotFittedError
 
 from deslib.util import KNNE
 from deslib.util import faiss_knn_wrapper
@@ -42,7 +43,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                  safe_k=None, IH_rate=0.30, needs_proba=False,
                  random_state=None, knn_classifier='knn',
                  knn_metric='minkowski', DSEL_perc=0.5, knne=False, n_jobs=-1,
-                 voting=None, knn_options=None):
+                 voting=None, metavoter=None, knn_options=None):
 
         self.pool_classifiers = pool_classifiers
         self.k = k
@@ -58,6 +59,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.knne = knne
         self.n_jobs = n_jobs
         self.voting = voting
+        self.metavoter = metavoter
         self.knn_options = knn_options if knn_options is not None else {}
 
         # Check optional dependency
@@ -65,6 +67,16 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             raise ImportError(
                 'Using knn_classifier="faiss" requires that the FAISS library '
                 'be installed.Please check the Installation Guide.')
+        
+        # Meta voter checks
+        if voting == 'meta' and metavoter == None:
+            raise ValueError(
+                "Using voting='meta' requires a trained metavoter to be passed to the class. Please provide a metavoter instance.")
+        
+        if metavoter != None and not check_is_fitted(metavoter):
+            raise NotFittedError(
+                "Using voting='meta' requires a trained metavoter. Please use predict_raw_meta_features() to extract the features from a training set and train a scikit-learn classifier."
+            )
 
     def fit(self, X, y):
         """Prepare the DS model by setting the KNN algorithm and
@@ -392,12 +404,9 @@ class BaseDS(BaseEstimator, ClassifierMixin):
 
         for i in range(n_samples):
             # Ensemble-level stats
-            ent = self.ensemble_entropy(base_probas[i])
+            ent = self._ensemble_entropy(base_probas[i])
 
-            disagreement = 1.0 - np.mean([
-                np.all(base_preds[i] == base_preds[i][j])
-                for j in range(n_classifiers)
-            ])
+            disagreement = self._classifier_disagreement(base_probas[i])
 
             avg_distance = distances[i].mean()
             min_distance = distances[i].min()
@@ -417,7 +426,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
 
         return np.array(meta_features)
     
-    def ensemble_entropy(self, probas):
+    def _ensemble_entropy(self, probas):
         """
         Compute entropy of the average class probabilities from an ensemble.
 
@@ -434,7 +443,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         mean_proba = np.mean(probas, axis=0)
         return entropy(mean_proba, base=2)
     
-    def classifier_disagreement(self, predictions):
+    def _classifier_disagreement(self, predictions):
         """
         Compute the pairwise disagreement among classifiers.
 
