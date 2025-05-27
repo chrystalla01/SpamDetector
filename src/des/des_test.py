@@ -1,4 +1,11 @@
 from src.des.email_classifier import classify_email
+import os
+import threadpoolctl
+threadpoolctl.threadpool_limits(limits=1)
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '0'  # show all TF logs
+
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
 file1 = open("src/des/fake_spam_email.txt", "r+")
 email_input = file1.read()
 

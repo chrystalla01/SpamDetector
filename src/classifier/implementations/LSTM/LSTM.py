@@ -55,7 +55,7 @@ class LSTMClassifier(AbstractClassifier):
         # delegate to protected train
         return self._fit_train(X, y_arr)
 
-    def predict(self, X: List[str]) -> NDArray[int]:
+    def predict(self, X: List[str]) -> np.ndarray:
         """Accept raw-text lists directly."""
         check_is_fitted(self)
         return self._predict(X)
@@ -70,7 +70,7 @@ class LSTMClassifier(AbstractClassifier):
 
     def _fit_train(self, X: List[str], y: np.ndarray) -> Self:
         # build or reuse tokenizer
-        texts = list(X)
+        texts = [str(x) for x in X]
         if not hasattr(self, "tokenizer"):
             self.tokenizer = Tokenizer(num_words=self.vocab_size, oov_token="<OOV>")
             self.tokenizer.fit_on_texts(texts)
@@ -107,7 +107,7 @@ class LSTMClassifier(AbstractClassifier):
         return self
 
     def _predict(self, X: List[str]) -> np.ndarray:
-        texts = list(X)
+        texts = [str(x) for x in X]
         seqs = self.tokenizer.texts_to_sequences(texts)
         capped = [
             [(tok if 0 < tok < self.vocab_size else 1) for tok in seq]
@@ -118,7 +118,7 @@ class LSTMClassifier(AbstractClassifier):
         return np.argmax(probs, axis=1)
 
     def _predict_proba(self, X: List[str]) -> np.ndarray:
-        texts = list(X)
+        texts = [str(x) for x in X]
         seqs = self.tokenizer.texts_to_sequences(texts)
         capped = [
             [(tok if 0 < tok < self.vocab_size else 1) for tok in seq]

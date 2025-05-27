@@ -75,9 +75,9 @@ if __name__ == "__main__":
     classifier = SVM()
 
     hyperparameter_space = [
-        Real(0.1, 5, prior='log-uniform', name='C'),
+        Real(0.1, 2, prior='log-uniform', name='C'),
         Categorical(['linear', 'poly', 'rbf'], name='kernel'),
-        Real(0.001, 0.1, prior='log-uniform', name='gamma'),
+        Real(0.001, 0.05, prior='log-uniform', name='gamma'),
         Integer(500, 3000, name='max_iter')
     ]
 

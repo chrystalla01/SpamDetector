@@ -176,3 +176,12 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
         label = 'spam'
     
     return label
+
+# if __name__ == "__main__":
+#     from src.des.email_classifier import load_training_data
+#     from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import LinkSourceAnalyzer
+    
+#     X_train, y_train = load_training_data()
+#     clf = LinkSourceAnalyzer()
+#     clf.fit(X_train, y_train)
+#     clf.save()

@@ -68,7 +68,14 @@ class ClassifierManager(AbstractSingleton):
 
         try:
             module : ModuleType = importlib.import_module(self.classifier_paths[name])
-            classifier_cls : Any = getattr(module, name)
+            # Special case for LSTM
+            if name == "LSTM":
+                class_name = "LSTMClassifier"
+            else:
+                class_name = name
+
+            classifier_cls : Any = getattr(module, class_name)
+
 
             instance = classifier_cls()
             instance._init_db_connection()
