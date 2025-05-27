@@ -6,6 +6,7 @@ from deslib.base import BaseDS
 from deslib.util.aggregation import (aggregate_proba_ensemble_weighted,
                                      sum_votes_per_class,
                                      get_weighted_votes)
+from src.util.debug import Log
 
 
 class BaseDES(BaseDS):
@@ -140,6 +141,7 @@ class BaseDES(BaseDS):
                 competence_region=competence_region,
                 distances=distances,
                 predictions=predictions)
+        
         if self.DFP:
             # FIRE-DES pruning.
             competences = competences * DFP_mask
@@ -156,15 +158,38 @@ class BaseDES(BaseDS):
                                            probabilities)
 
         return predicted_proba
+            
+    
+    def _raw_output_proba_vector(self, competences, predictions, probabilities):
+        """
+        Outputs raw, flattened vectors for meta-learning:
+        Shape: (n_samples, n_classifiers * (1 + n_classes))
+        Each classifier's contribution:
+            [competence, class_1_proba, ..., class_n_proba]
+        """
+        selected_classifiers = self.select(competences)
+
+        masked_probs = probabilities * selected_classifiers[:, :, np.newaxis]  # shape: (n_samples, n_classifiers, n_classes)
+
+        comp_expanded = competences[:, :, np.newaxis]
+
+        # Add competence of each classifier before its predicted class probabilities
+        combined = np.concatenate([comp_expanded, masked_probs], axis=2)  # shape: (n_samples, n_classifiers, 1 + n_classes)
+
+        combined_flat = combined.reshape((combined.shape[0], -1))
+        
+        Log().debug(f"Combined raw output: {combined_flat}")
+
+        return combined_flat
 
     def _dynamic_selection(self, competences, predictions, probabilities):
         """ Combine models using dynamic ensemble selection. """
         selected_classifiers = self.select(competences)
-        if self.voting == 'hard':
+        if self.voting == 'hard': # Majority voting
             votes = np.ma.MaskedArray(predictions, ~selected_classifiers)
             votes = sum_votes_per_class(votes, self.n_classes_)
             predicted_proba = votes / votes.sum(axis=1)[:, None]
-        elif self.voting == 'soft':
+        elif self.voting == 'soft': 
             masked_proba = self._mask_proba(probabilities,
                                             selected_classifiers)
             predicted_proba = np.mean(masked_proba, axis=1)

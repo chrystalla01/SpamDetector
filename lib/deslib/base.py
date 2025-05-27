@@ -11,7 +11,7 @@ import warnings
 from abc import abstractmethod, ABCMeta
 
 import numpy as np
-from scipy.stats import mode
+from scipy.stats import mode, entropy # added entropy for metafeature
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.ensemble import BaseEnsemble, BaggingClassifier
 from sklearn.model_selection import train_test_split
@@ -235,24 +235,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         predicted_label : array of shape (n_samples)
             The predicted label for each query
         """
-        if self.voting == 'hard':
-            # Majority voting
-            votes = np.sum(predictions, axis=1)
-            return np.argmax(votes, axis=1)
-        elif self.voting == 'soft':
-            # Average probabilities
-            avg_proba = np.mean(probabilities, axis=1)
-            return np.argmax(avg_proba, axis=1)
-        elif self.voting == 'cluster':
-            # Cluster-based voting
-            # TODO: Implement cluster voting logic here
-            pass
-        elif self.voting == 'meta':
-            # Meta-classifier voting
-            # TODO: Implement meta-classifier voting logic here
-            pass
-        else:
-            raise ValueError("Invalid voting mechanism. Must be 'hard', 'soft', 'cluster', or 'meta'")
+        pass
 
     @abstractmethod
     def predict_proba_with_ds(self, predictions, probabilities,
@@ -300,7 +283,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         X = self._check_predict(X)
         preds = np.empty(X.shape[0], dtype=np.intp)
-        need_proba = self.needs_proba or self.voting == 'soft'
+        need_proba = self.needs_proba or self.voting == 'soft' or self.voting == 'meta'
 
         base_preds, base_probas = self._preprocess_predictions(X, need_proba)
         # predict all agree
@@ -374,6 +357,107 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                                                        DFP_mask)
                 probas[inds] = probas_ds
         return probas
+    
+    def predict_raw_meta_features(self, X):
+        """
+        Returns meta-feature vectors for each input sample.
+        Each vector includes:
+          - Entropy of ensemble average output
+          - Disagreement measure
+          - Mean distance to neighbors
+          - [competence, class_probs...] for each classifier (flattened)
+          - DFP mask (flattened, per classifier)
+        """
+        X = self._check_predict(X)
+        self._check_predict_proba()
+
+        # Get base predictions and probabilities
+        base_preds, base_probas = self._preprocess_predictions(X, req_proba=True)
+        n_samples, n_classifiers, n_classes = base_probas.shape
+
+        meta_features = []
+
+        # Compute region of competence info (for all samples)
+        distances, _, neighbors = self._IH_prediction(
+            X, np.arange(X.shape[0]), np.zeros((X.shape[0], self.n_classes_)), is_proba=True
+        )
+
+        # Estimate competence and get DFP mask
+        competences = self.estimate_competence(
+            competence_region=neighbors,
+            distances=distances,
+            predictions=base_probas
+        )
+        DFP_mask = self._get_DFP_mask(neighbors)
+
+        for i in range(n_samples):
+            # Ensemble-level stats
+            ent = self.ensemble_entropy(base_probas[i])
+
+            disagreement = 1.0 - np.mean([
+                np.all(base_preds[i] == base_preds[i][j])
+                for j in range(n_classifiers)
+            ])
+
+            avg_distance = distances[i].mean()
+            min_distance = distances[i].min()
+            max_distance = distances[i].max()
+
+            # Per-classifier features: [competence, prob_1, ..., prob_n]
+            per_clf_feats = []
+            for c in range(n_classifiers):
+                per_clf_feats.append(competences[i, c])
+                per_clf_feats.extend(base_probas[i, c])
+
+            # Append DFP mask (0/1 for each classifier)
+            per_clf_feats.extend(DFP_mask[i])
+
+            # Combine all features
+            meta_features.append([ent, disagreement, min_distance, max_distance, avg_distance] + per_clf_feats)
+
+        return np.array(meta_features)
+    
+    def ensemble_entropy(self, probas):
+        """
+        Compute entropy of the average class probabilities from an ensemble.
+
+        Parameters
+        ----------
+        probas : ndarray of shape (n_classifiers, n_classes)
+            The probability predictions from each classifier.
+
+        Returns
+        -------
+        ent : float
+            Entropy of the average ensemble prediction.
+        """
+        mean_proba = np.mean(probas, axis=0)
+        return entropy(mean_proba, base=2)
+    
+    def classifier_disagreement(self, predictions):
+        """
+        Compute the pairwise disagreement among classifiers.
+
+        Parameters
+        ----------
+        predictions : ndarray of shape (n_classifiers,)
+            Predicted class labels by each classifier for a single sample.
+
+        Returns
+        -------
+        disagreement : float
+            Fraction of classifier pairs that disagree.
+        """
+        total_pairs = self.n_classifiers_ * (self.n_classifiers_ - 1) / 2
+        disagreements = 0
+
+        for i in range(self.n_classifiers_):
+            for j in range(i + 1, self.n_classifiers_):
+                if predictions[i] != predictions[j]:
+                    disagreements += 1
+
+        return disagreements / total_pairs if total_pairs > 0 else 0.0
+
 
     def _preprocess_predictions(self, X, req_proba):
         if req_proba:

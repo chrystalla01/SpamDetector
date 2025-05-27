@@ -5,7 +5,7 @@ from numpy import float64, int_
 from numpy.typing import NDArray
 from sklearn.svm import SVC
 from sklearn.preprocessing import StandardScaler
-from src.classifier.abstract_classifier import AbstractClassifier
+from src.classifier.base import AbstractClassifier
 from skopt.space import Real, Categorical, Integer
 import pickle
 import copy

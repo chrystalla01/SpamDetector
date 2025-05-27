@@ -8,6 +8,8 @@ import numpy as np
 
 from deslib.des.base import BaseDES
 
+from src.util.debug import Log
+
 
 class KNORAE(BaseDES):
     """k-Nearest Oracles Eliminate (KNORA-E).
@@ -127,6 +129,7 @@ class KNORAE(BaseDES):
                                      knn_classifier=knn_classifier,
                                      knn_metric=knn_metric,
                                      knne=knne,
+                                     mode="hybrid",
                                      DSEL_perc=DSEL_perc,
                                      n_jobs=n_jobs,
                                      voting=voting,
@@ -225,5 +228,7 @@ class KNORAE(BaseDES):
         #  consecutive correct predictions for each sample.
         selected_classifiers = (
                     competences == max_value.reshape(competences.shape[0], -1))
+        
+        Log().debug(f"Selected classifiers: {selected_classifiers}")
 
         return selected_classifiers

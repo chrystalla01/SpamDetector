@@ -8,6 +8,8 @@ import numpy as np
 
 from deslib.des.base import BaseDES
 
+from src.util.debug import Log
+
 
 class KNORAU(BaseDES):
     """k-Nearest Oracles Union (KNORA-U).
@@ -120,7 +122,7 @@ class KNORAU(BaseDES):
                                      with_IH=with_IH,
                                      safe_k=safe_k,
                                      IH_rate=IH_rate,
-                                     mode='weighting',
+                                     mode='hybrid', # Updated to use weighted competence
                                      random_state=random_state,
                                      knn_classifier=knn_classifier,
                                      knn_metric=knn_metric,
@@ -191,5 +193,7 @@ class KNORAU(BaseDES):
         # For the rows that are all False (i.e., no base classifier was
         # selected, select all classifiers (set all True)
         selected_classifiers[~np.any(selected_classifiers, axis=1), :] = True
+        
+        Log().debug(f"Selected classifiers with KNORA-U: {selected_classifiers}")
 
         return selected_classifiers
