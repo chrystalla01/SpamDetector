@@ -49,22 +49,47 @@ URL_REGEX = re.compile(r'(?:http[s]?://[^\s"\'<>]+|www\.[^\s"\'<>]+)', re.IGNORE
 DOMAIN_ONLY_URL_REGEX = re.compile(r'(?<![a-zA-Z0-9@])([a-zA-Z0-9][-a-zA-Z0-9]*\\.[a-zA-Z0-9][-a-zA-Z0-9]*\\.[a-zA-Z]{2,}(?:/\\S*)?)', re.IGNORECASE)
 IP_REGEX = re.compile(r'\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b')
 
-class RuleBasedLinkClassifier(AbstractClassifier):
+class LinkSourceAnalyzer(AbstractClassifier):
     def __init__(self, threshold: float = PREDICTION_THRESHOLD) -> None:
         self.threshold = threshold
 
     def _fit_init(self) -> None:
+        self.fitted_ = False 
         pass
 
     def _fit_train(self, X, y) -> Self:
+        self.fitted_ = True
+        self.model_ = True
         return self
 
+    # def _predict(self, X: NDArray[Any]) -> NDArray[np.int_]:
+    #     return np.array([1 if self._score_email(email) >= self.threshold else 0 for email in X], dtype=np.int_)
     def _predict(self, X: NDArray[Any]) -> NDArray[np.int_]:
-        return np.array([1 if self._score_email(email) >= self.threshold else 0 for email in X], dtype=np.int_)
+        # If X is 2D, join features as string; if 1D, use as is
+        def to_str(email):
+            if isinstance(email, np.ndarray):
+                # Join all elements as string (handles vectorized input)
+                return " ".join(str(e) for e in email)
+            return email
 
-    def _predict_proba(self, X: NDArray[Any]) -> NDArray[np.float64]:
         return np.array([
-            [1.0 - score, score] for score in (self._score_email(email) for email in X)
+            1 if self._score_email(to_str(email)) >= self.threshold else 0
+            for email in X
+        ], dtype=np.int_)
+
+    # def _predict_proba(self, X: NDArray[Any]) -> NDArray[np.float64]:
+    #     return np.array([
+    #         [1.0 - score, score] for score in (self._score_email(email) for email in X)
+    #     ], dtype=np.float64)
+    def _predict_proba(self, X: NDArray[Any]) -> NDArray[np.float64]:
+        def to_str(email):
+            if isinstance(email, np.ndarray):
+                return " ".join(str(e) for e in email)
+            return email
+
+        return np.array([
+            [1.0 - score, score]
+            for score in (self._score_email(to_str(email)) for email in X)
         ], dtype=np.float64)
 
     def _score_email(self, raw_email: str) -> float:
@@ -73,6 +98,10 @@ class RuleBasedLinkClassifier(AbstractClassifier):
             headers = dict(msg.items())
             body = msg.get_body(preferencelist=('plain', 'html'))
             content = body.get_content() if body else raw_email
+            
+            if not isinstance(content, str):
+                content = str(content)
+
         except Exception:
             headers = None
             content = raw_email

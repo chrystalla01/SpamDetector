@@ -20,6 +20,9 @@ class OneClassSVMClassifier(AbstractClassifier[Any]):
         """Initialize the classifier and call the init hook."""
         super().__init__(*args, **kwargs)
         self._init_hook(*args, **kwargs)
+        self._serialized_file_path = os.path.join(
+            os.path.dirname(__file__), "OneClassSVMClassifier.pkl"
+        )
 
     def _init_hook(self, *args: Any, **kwargs: Any) -> None:
         """Initialize the One-Class SVM model with default parameters."""
@@ -41,11 +44,11 @@ class OneClassSVMClassifier(AbstractClassifier[Any]):
         self.model.fit(X)
         return self
 
-    def _predict(self, X: NDArray[Any]) -> NDArray[int]:
+    def _predict(self, X: NDArray[Any]) -> NDArray[int]: # type: ignore
         """Predict whether the input data points are inliers (+1) or outliers (-1)."""
         return self.model.predict(X)
 
-    def _predict_proba(self, X: NDArray[Any]) -> NDArray[float]:
+    def _predict_proba(self, X: NDArray[Any]) -> NDArray[float]: # type: ignore
         """
         Approximate probabilities for One-Class SVM using the decision function.
     
@@ -126,13 +129,17 @@ class OneClassSVMClassifier(AbstractClassifier[Any]):
         self._fit_init()
         return self._fit_train(X, y)
 
-    def predict(self, X: NDArray[Any]) -> NDArray[int]:
+    def predict(self, X: NDArray[Any]) -> NDArray[int]: # type: ignore
         """Public predict method."""
         return self._predict(X)
 
-    def predict_proba(self, X: NDArray[Any]) -> NDArray[float]:
+    def predict_proba(self, X: NDArray[Any]) -> NDArray[float]: # type: ignore
         """Public predict_proba method."""
         return self._predict_proba(X)
+    
+    def _init_db_connection(self):
+        # This classifier does not use a DB connection
+        pass
 
 
 # Main function for testing pipeline integration

@@ -2,6 +2,7 @@ import os
 import importlib
 import traceback
 import pickle
+import sys
 from types import ModuleType
 from typing import Any, Dict, List
 #from src.classifier.implementations.LogisticRegression.logistic_regression import LogisticRegression
@@ -44,8 +45,8 @@ class ClassifierManager(AbstractSingleton):
                 continue
             elif classifier_name =="SVM":
                 continue;
-            elif classifier_name == "LinkSourceAnalyzer":
-                continue
+            # elif classifier_name == "LinkSourceAnalyzer":
+            #     continue
             dir_path = os.path.join(base_path, classifier_name)
             expected_file = os.path.join(dir_path, f"{classifier_name}.py")
 
