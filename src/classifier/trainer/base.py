@@ -12,7 +12,7 @@ import skopt
 
 from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from src.database.data_split_database_connection import DataSplitDatabaseConnection
 from src.util.debug import Log, Timer
 from src.vectorizer.vectorizers import CountVectorizer, TfidfNgramVectorizer
 import gc
@@ -97,7 +97,7 @@ class AbstractPipeline(ABC):
 class AbstractDataLoader(ABC):
     
     def __init__(self) -> None:
-        self._data_db = EmbeddingsDatabaseConnection()
+        self._data_db = DataSplitDatabaseConnection()
         super().__init__()
         
     @abstractmethod
@@ -135,7 +135,7 @@ class SbertVectorDataMixin(AbstractDataLoader):
         Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
-        self.X_all, self.y_all = self._data_db.get_all_sbert_vectors_labels()
+        self.X_all, self.y_all = self._data_db.get_classifier_pool_vectors_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
         
         # Convert to dense numpy arrays
@@ -161,7 +161,7 @@ class TextDataMixin(AbstractDataLoader):
         Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
-        self.X_all, self.y_all = self._data_db.get_all_strings_labels()
+        self.X_all, self.y_all = self._data_db.get_classifier_pool_strings_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
 
         # Convert to dense numpy arrays
@@ -188,7 +188,7 @@ class CountVectorDataMixin(AbstractDataLoader):
         timer.start("Data loading")
         
         # Get strings temporarily
-        self.X_all, self.y_all = EmbeddingsDatabaseConnection().get_all_count_vectors_labels()
+        self.X_all, self.y_all = self._data_db.get_classifier_pool_count_vectors_labels()
         
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
         
@@ -217,7 +217,7 @@ class TFIDFVectorDataMixin(AbstractDataLoader):
         timer.start("Data loading")
         
         # Get strings temporarily
-        X_all_str, self.y_all = self._data_db.get_all_strings_labels()
+        X_all_str, self.y_all = self._data_db.get_classifier_pool_strings_labels()
         
         self.X_all = CountVectorizer().vectorize(X_all_str)
         
