@@ -229,6 +229,6 @@ class KNORAE(BaseDES):
         selected_classifiers = (
                     competences == max_value.reshape(competences.shape[0], -1))
         
-        Log().debug(f"Selected classifiers: {selected_classifiers}")
+        #Log().debug(f"Selected classifiers: {selected_classifiers}")
 
         return selected_classifiers

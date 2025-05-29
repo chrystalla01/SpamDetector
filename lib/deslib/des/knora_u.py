@@ -194,6 +194,6 @@ class KNORAU(BaseDES):
         # selected, select all classifiers (set all True)
         selected_classifiers[~np.any(selected_classifiers, axis=1), :] = True
         
-        Log().debug(f"Selected classifiers with KNORA-U: {selected_classifiers}")
+        #Log().debug(f"Selected classifiers with KNORA-U: {selected_classifiers}")
 
         return selected_classifiers

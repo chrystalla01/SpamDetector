@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from typing import List, Tuple
 from src.common.abstract_singleton import AbstractSingleton
 from src.util.debug import Log
 import numpy as np
@@ -35,6 +36,17 @@ class MetaclassifierFeaturesDatabaseConnection(AbstractSingleton):
         self.cursor.execute('''DROP TABLE IF EXISTS meta_features''')
         self.connection.commit()
         Log().debug("Deleted feature table")
+        
+    def get_all_feature_vectors_labels(self) -> Tuple[List[float], List[int]]:
+        self.cursor.execute('''SELECT meta_vector, label FROM meta_features''')
+        result  = self.cursor.fetchall()
+        
+        # Separate the vectors and labels columns
+        vectors:List[float] = [json.loads(row[0]) for row in result]
+        labels: List[int] = [int(row[1]) for row in result]
+
+        return vectors, labels
+        
         
         
     

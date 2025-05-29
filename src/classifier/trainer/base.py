@@ -15,6 +15,8 @@ import skopt
 from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from src.database.metaclassifier_features_db_connection import MetaclassifierFeaturesDatabaseConnection
+
 from src.util.debug import Log, Timer
 from src.vectorizer.vectorizers import CountVectorizer, TfidfNgramVectorizer
 import gc
@@ -96,6 +98,7 @@ class AbstractDataLoader(ABC):
     
     def __init__(self) -> None:
         self._data_db = EmbeddingsDatabaseConnection()
+        self._metavoter_db = MetaclassifierFeaturesDatabaseConnection()
         super().__init__()
         
     @abstractmethod
@@ -121,7 +124,31 @@ class AbstractDataLoader(ABC):
         )
         return X_train, X_test, y_train, y_test
         
+class MetavoterDataMixin(AbstractDataLoader):
     
+    def __init__(self) -> None:
+        self.pipeline_data_type_ = "MetavoterFeatureVector"
+        super().__init__()
+        
+    def _load_data(self):
+        Log().info("Loading data...", self)
+        timer = Timer()
+        timer.start("Data loading")
+        self.X_all, self.y_all = self._metavoter_db.get_all_feature_vectors_labels()
+        self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+        
+        # Convert to dense numpy arrays
+        self.X_all = np.asarray(self.X_all)
+        self.X_train = np.asarray(self.X_train)
+        self.X_test = np.asarray(self.X_test)
+        
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
+        
+        gc.collect()
+        
+        timer.stop()
         
 class SbertVectorDataMixin(AbstractDataLoader):
     
@@ -273,7 +300,7 @@ class OptimizerMixin(ABC):
                 classifier=self._classifier,
                 X=getattr(self, "X_train"),
                 y=getattr(self, "y_train"),
-                cv=5  # e.g., 5-fold CV
+                cv=5
             )
             mean_score = scores.mean() # Get mean of cross-validation scores
             
@@ -285,6 +312,8 @@ class OptimizerMixin(ABC):
         except Exception as e:
             Log().warning(f"Miscallenious exception when training classifier : {e}", self)
             return -self._invalid_param_penalty
+        finally:
+            pass
 
 
     def _cross_val_score(self, classifier : AbstractClassifier[Any], X, y, cv=5) -> floating[Any]:

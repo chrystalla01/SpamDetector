@@ -13,6 +13,7 @@ from abc import abstractmethod, ABCMeta
 import numpy as np
 from scipy.stats import mode, entropy # added entropy for metafeature
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.decomposition import PCA
 from sklearn.ensemble import BaseEnsemble, BaggingClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier
@@ -135,6 +136,8 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.roc_algorithm_.fit(X_dsel, y_dsel)
         self.BKS_DSEL_ = self._predict_base(self.DSEL_data_)
         self.DSEL_processed_ = self.BKS_DSEL_ == y_dsel[:, np.newaxis]
+        self.PCA_ = pca = PCA(n_components=5)
+        self.X_pca_ = pca.fit_transform(X)
 
         return self
 
@@ -404,9 +407,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
 
         for i in range(n_samples):
             # Ensemble-level stats
-            ent = self._ensemble_entropy(base_probas[i])
-
-            disagreement = self._classifier_disagreement(base_probas[i])
+            #ent = self._ensemble_entropy(base_probas[i])
+            #print(base_probas[i])
+            #disagreement = self._classifier_disagreement(base_probas[i])
+            
 
             avg_distance = distances[i].mean()
             min_distance = distances[i].min()
@@ -418,12 +422,9 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                 per_clf_feats.append(competences[i, c])
                 per_clf_feats.extend(base_probas[i, c])
 
-            # Append DFP mask (0/1 for each classifier)
-            per_clf_feats.extend(DFP_mask[i])
-
-            # Combine all features
-            meta_features.append([ent, disagreement, min_distance, max_distance, avg_distance] + per_clf_feats)
-
+            #per_clf_feats.extend(DFP_mask[i])
+            #self.X_pca_ = self.PCA_.transform(X[i].reshape(1, -1))
+            meta_features.append(per_clf_feats)
         return np.array(meta_features)
     
     def _ensemble_entropy(self, probas):

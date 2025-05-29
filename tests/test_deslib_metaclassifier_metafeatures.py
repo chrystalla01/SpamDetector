@@ -7,6 +7,8 @@ import numpy as np
 from lib.deslib.des.knora_e import KNORAE
 from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
 from src.classifier.implementations.LightGBM.LightGBM import LightGBM
+from src.classifier.implementations.QDA.QDA import QDA
+from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.util.debug import Log
 
@@ -14,11 +16,13 @@ X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bo
 
 LogisticRegression = LogisticRegression().load()
 LightGBM = LightGBM().load()
+QDAclf = QDA().load()
+NaiveBayes = NaiveBayes().load()
 
 
-des = KNORAE(pool_classifiers=[LightGBM, LogisticRegression]).fit(X, y)
+des = KNORAE(pool_classifiers=[LightGBM, LogisticRegression,QDAclf, NaiveBayes]).fit(X, y)
 
-Log().debug(f"Metafeatures : [entropy] [disagreement] [min_distance] [max_distance] [avg_distance] [[competency, ham_proba, spam_proba]*n_classifiers] [dfp_mask]")
+Log().debug(f"Metafeatures : [entropy] [///disagreement] [min_distance] [max_distance] [avg_distance] [[competency, ham_proba, spam_proba]*n_classifiers] [dfp_mask]")
 Log().debug(f"Metafeatures : {des.predict_raw_meta_features(X[1].reshape(1, -1))}") # Should be spam
 Log().debug(f"Metafeatures : {des.predict_raw_meta_features(X[4].reshape(1, -1))}")
 Log().debug(f"Metafeatures : {des.predict_raw_meta_features(X[89].reshape(1, -1))}")
