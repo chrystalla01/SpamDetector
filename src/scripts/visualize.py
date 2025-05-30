@@ -113,6 +113,9 @@ def class_split_per_feature_metavoter():
         plt.title(f'Feature {col} by Class')
         plt.show()
     
+def sbert_des_ensemble_region_of_competence():
+    pass
+
 def sbert_classifier_region_of_competence():
     import numpy as np
     from sklearn.manifold import TSNE
@@ -203,6 +206,6 @@ def sbert_classifier_region_of_competence():
 if __name__ == "__main__":
     #tsne_sbert()
     #class_split_per_feature_metavoter()
-    sbert_classifier_region_of_competence()
+    #sbert_classifier_region_of_competence()
     pca_metavoter()
     tsne_metavoter()

@@ -75,10 +75,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             raise ValueError(
                 "Using voting='meta' requires a trained metavoter to be passed to the class. Please provide a metavoter instance.")
         
-        if metavoter != None and not check_is_fitted(metavoter):
-            raise NotFittedError(
-                "Using voting='meta' requires a trained metavoter. Please use predict_raw_meta_features() to extract the features from a training set and train a scikit-learn classifier."
-            )
+        #if metavoter != None and not check_is_fitted(metavoter, "classes_"):
+        #    raise NotFittedError(
+        #        "Using voting='meta' requires a trained metavoter. Please use predict_raw_meta_features() to extract the features from a training set and train a scikit-learn classifier."
+        #    )
 
     def fit(self, X, y):
         """Prepare the DS model by setting the KNN algorithm and
@@ -411,34 +411,17 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         #)
         #DFP_mask = self._get_DFP_mask(neighbors)
 
-        for i in range(n_samples):
-            # Ensemble-level stats
-            #ent = self._ensemble_entropy(base_probas[i])
-            #print(base_probas[i])
-            #disagreement = self._classifier_disagreement(base_probas[i])
-            
-
-            #avg_distance = distances[i].mean()
-            #min_distance = distances[i].min()
-            #max_distance = distances[i].max()
-
-            # Per-classifier features: [competence, prob_1, ..., prob_n]
-            #per_clf_feats = []
-            #for c in range(n_classifiers):
-            #    per_clf_feats.append(competences[i, c])
-            #    per_clf_feats.extend(base_probas[i, c])
-                
-            features_with_selection = self.predict_proba_with_raw_outputs(
-                predictions=base_preds[i],
-                probabilities=base_probas[i],
-                competence_region=neighbors[i],
-                distances=distances[i],
+        for i in range(n_samples): 
+            feature = self._predict_proba_with_raw_outputs(
+                predictions=base_preds[i][np.newaxis, :],
+                probabilities=base_probas[i][np.newaxis, :],
+                competence_region=neighbors[i][np.newaxis, :],  # Add batch dim
+                distances=distances[i][np.newaxis, :],  
                 DFP_mask=self.DFP)
-
-            #per_clf_feats.extend(DFP_mask[i])
-            #self.X_pca_ = self.PCA_.transform(X[i].reshape(1, -1))
-            meta_features.append(features_with_selection)
-        return np.array(meta_features)
+            
+            meta_features.extend(feature)
+            
+        return meta_features
     
     def _ensemble_entropy(self, probas):
         """

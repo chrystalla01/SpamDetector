@@ -36,7 +36,7 @@ ExtraTrees= ExtraTrees().load()
 Metaclassifier = MetaClassifierLightGBM().load()
 
 
-des = KNORAE(pool_classifiers=[LightGBM, LogisticRegression,QDAclf, NaiveBayes, MLP, RandomForest, ExtraTrees, SVM, XGBoost], voting='meta', me).fit(X, y)
+des = KNORAE(pool_classifiers=[LightGBM, LogisticRegression,QDAclf, NaiveBayes, MLP, RandomForest, ExtraTrees, SVM, XGBoost], mode='selection', voting='soft', DFP=False).fit(X, y)
 
 Log().debug(f"Metafeatures : [entropy] [///disagreement] [min_distance] [max_distance] [avg_distance] [[competency, ham_proba, spam_proba]*n_classifiers] [dfp_mask]")
 Log().debug(f"Metafeatures : {des.predict_raw_meta_features(X[1].reshape(1, -1))}") # Should be spam

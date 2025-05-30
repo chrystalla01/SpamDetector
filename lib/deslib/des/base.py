@@ -161,31 +161,29 @@ class BaseDES(BaseDS):
                                            probabilities)
 
         return predicted_proba
-    
-    def _build_meta_features(self, competences, probabilities, selected_classifiers) -> np.ndarray:
+
+    def _build_meta_features(self, competences, probabilities, selected_classifiers=None) -> np.ndarray:
         """
-        Combine classifier competencies and predicted probabilities into a single feature vector,
-        preserving order and zeroing out unselected classifiers.    
-        Parameters:
-            competences (np.ndarray): Shape (n_classifiers,) - competence values for each classifier.
-            probabilities (np.ndarray): Shape (n_classifiers, n_classes) - predicted class probabilities.
-            selected_classifiers (np.ndarray): Shape (n_classifiers,) - boolean mask of selected classifiers.   
-        Returns:
-            np.ndarray: Flat array with features: [c0, p0_0, p0_1, ..., c1, p1_0, p1_1, ..., ...]
-                        If a classifier is unselected, its competence and probs are zeroed.
+        Handles multiple samples at once.
         """
-        n_classifiers, n_classes = probabilities.shape
-        features = []   
-        for i in range(n_classifiers):
-            if selected_classifiers[i]:
-                comp = competences[i]
-                probas = probabilities[i]
-            else:
-                comp = 0.0
-                probas = np.zeros(n_classes)    
-            features.append(comp)
-            features.extend(probas) 
-        return np.array(features, dtype=np.float32)
+        n_samples, n_classifiers, n_classes = probabilities.shape
+        all_features = []
+
+        for sample_idx in range(n_samples):
+            features = []
+            for i in range(n_classifiers):
+                if selected_classifiers is None or selected_classifiers[sample_idx, i]:
+                    comp = competences[sample_idx, i]
+                    probas = probabilities[sample_idx, i]
+                else:
+                    comp = 0.0
+                    probas = np.zeros(n_classes)
+                features.append(comp)
+                features.extend(probas)
+            all_features.append(features)
+
+        return np.array(all_features, dtype=np.float32)
+
     
     def _predict_proba_with_raw_outputs(self, predictions, probabilities=None,competence_region=None, distances=None, DFP_mask=None):
         if self.needs_proba:
@@ -205,16 +203,11 @@ class BaseDES(BaseDS):
         selected_classifiers = self.select(competences=competences)
         if self.mode == "selection":
             metafeatures = self._build_meta_features(competences=competences, probabilities=probabilities, selected_classifiers=selected_classifiers)
-            predicted_proba = self.metavoter.predict_proba(metafeatures)
         elif self.mode == "weighting":
-            predicted_proba = self._dynamic_weighting(competences, predictions,
-                                                      probabilities)
-            
+            raise ValueError("'weighting' mode is unsupported when extracting metafeatures for metaclassifier. Please use 'selection'")
         elif self.mode == "hybrid":
-            predicted_proba = self._hybrid(competences, predictions,
-                                           probabilities)
-
-        return predicted_proba
+            raise ValueError("'hybrid' mode is unsupported when extracting metafeatures for metaclassifier. Please use 'selection'")
+        return metafeatures
             
 
     def _dynamic_selection(self, competences, predictions, probabilities):
@@ -244,10 +237,7 @@ class BaseDES(BaseDS):
             predicted_proba = aggregate_proba_ensemble_weighted(
                 probabilities, competences)
         elif self.voting == 'meta':
-
-            # Predict classes
-            predicted_proba = self.metavoter.predict_proba(per_clf_feats)
-            
+            raise ValueError("'meta' voting unsupported for mode = 'dynamic'.")
         return predicted_proba
 
     def _hybrid(self, competences, predictions, probabilities):
@@ -264,10 +254,7 @@ class BaseDES(BaseDS):
             predicted_proba = aggregate_proba_ensemble_weighted(
                 masked_proba, competences)
         elif self.voting == 'meta':
-            
-            
-            
-            self.metavoter.predict()
+            raise ValueError("'meta' voting unsupported for mode = 'hybrid'.")
         return predicted_proba
 
     @staticmethod

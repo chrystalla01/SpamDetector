@@ -32,10 +32,10 @@ RandomForest =  RandomForest().load()
 OneClassSVM = OneClassSVM().load()
 ExtraTrees= ExtraTrees().load()
 
-des = KNORAE(pool_classifiers=[LightGBMclf, LogisticRegressionclf,QDAclf, NaiveBayes, MLP, XGBoost, SVM, RandomForest, ExtraTrees]).fit(X[:25000], y[:25000])
+des = KNORAE(pool_classifiers=[LightGBMclf, LogisticRegressionclf,QDAclf, NaiveBayes, MLP, XGBoost, SVM, RandomForest, ExtraTrees], mode='selection', voting='soft').fit(X[:25000], y[:25000])
 
 features = des.predict_raw_meta_features(X[25001:])
-pred_act = des.predict(X[25001:])
+#pred_act = des.predict(X[25001:])
 
 MetaclassifierFeaturesDatabaseConnection().delete_feature_table()
 MetaclassifierFeaturesDatabaseConnection().create_feature_table()
