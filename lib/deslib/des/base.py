@@ -1,6 +1,8 @@
 from abc import ABCMeta
 
 import numpy as np
+from sklearn.base import check_is_fitted
+from sklearn.exceptions import NotFittedError
 
 from deslib.base import BaseDS
 from deslib.util.aggregation import (aggregate_proba_ensemble_weighted,
@@ -21,7 +23,7 @@ class BaseDES(BaseDS):
     __metaclass__ = ABCMeta
 
     def __init__(self, pool_classifiers=None, k=7, DFP=False, with_IH=False,
-                 safe_k=None, IH_rate=0.30, mode='selection', voting='hard',
+                 safe_k=None, IH_rate=0.30, mode='selection', voting='hard', metavoter=None,
                  needs_proba=False, random_state=None,
                  knn_classifier='knn', knn_metric='minkowski', knne=False,
                  DSEL_perc=0.5, n_jobs=-1, knn_options=None):
@@ -39,9 +41,10 @@ class BaseDES(BaseDS):
                                       knne=knne,
                                       DSEL_perc=DSEL_perc, 
                                       n_jobs=n_jobs,
-                                      knn_options=knn_options)
+                                      knn_options=knn_options,
+                                      voting=voting, metavoter=metavoter)
         self.mode = mode
-        self.voting = voting
+        
 
     def classify_with_ds(self, predictions, probabilities=None,
                          competence_region=None, distances=None,
@@ -142,7 +145,7 @@ class BaseDES(BaseDS):
                 distances=distances,
                 predictions=predictions)
         
-        if self.DFP and self.voting != 'meta':
+        if self.DFP:
             # FIRE-DES pruning.
             competences = competences * DFP_mask
 
@@ -154,6 +157,60 @@ class BaseDES(BaseDS):
             predicted_proba = self._dynamic_weighting(competences, predictions,
                                                       probabilities)
         else:
+            predicted_proba = self._hybrid(competences, predictions,
+                                           probabilities)
+
+        return predicted_proba
+    
+    def _build_meta_features(self, competences, probabilities, selected_classifiers) -> np.ndarray:
+        """
+        Combine classifier competencies and predicted probabilities into a single feature vector,
+        preserving order and zeroing out unselected classifiers.    
+        Parameters:
+            competences (np.ndarray): Shape (n_classifiers,) - competence values for each classifier.
+            probabilities (np.ndarray): Shape (n_classifiers, n_classes) - predicted class probabilities.
+            selected_classifiers (np.ndarray): Shape (n_classifiers,) - boolean mask of selected classifiers.   
+        Returns:
+            np.ndarray: Flat array with features: [c0, p0_0, p0_1, ..., c1, p1_0, p1_1, ..., ...]
+                        If a classifier is unselected, its competence and probs are zeroed.
+        """
+        n_classifiers, n_classes = probabilities.shape
+        features = []   
+        for i in range(n_classifiers):
+            if selected_classifiers[i]:
+                comp = competences[i]
+                probas = probabilities[i]
+            else:
+                comp = 0.0
+                probas = np.zeros(n_classes)    
+            features.append(comp)
+            features.extend(probas) 
+        return np.array(features, dtype=np.float32)
+    
+    def _predict_proba_with_raw_outputs(self, predictions, probabilities=None,competence_region=None, distances=None, DFP_mask=None):
+        if self.needs_proba:
+            competences = self.estimate_competence_from_proba(
+                neighbors=competence_region,
+                distances=distances,
+                probabilities=probabilities)
+        else:
+            competences = self.estimate_competence(
+                competence_region=competence_region,
+                distances=distances,
+                predictions=predictions)
+        if self.DFP:
+            # FIRE-DES pruning.
+            competences = competences * DFP_mask
+
+        selected_classifiers = self.select(competences=competences)
+        if self.mode == "selection":
+            metafeatures = self._build_meta_features(competences=competences, probabilities=probabilities, selected_classifiers=selected_classifiers)
+            predicted_proba = self.metavoter.predict_proba(metafeatures)
+        elif self.mode == "weighting":
+            predicted_proba = self._dynamic_weighting(competences, predictions,
+                                                      probabilities)
+            
+        elif self.mode == "hybrid":
             predicted_proba = self._hybrid(competences, predictions,
                                            probabilities)
 
@@ -172,7 +229,8 @@ class BaseDES(BaseDS):
                                             selected_classifiers)
             predicted_proba = np.mean(masked_proba, axis=1)
         elif self.voting == 'meta':
-            pass
+            metafeatures = self._build_meta_features(competences=competences, probabilities=probabilities, selected_classifiers=selected_classifiers)
+            predicted_proba = self.metavoter.predict_proba(metafeatures)
         return predicted_proba
 
     def _dynamic_weighting(self, competences, predictions, probabilities):
@@ -186,7 +244,9 @@ class BaseDES(BaseDS):
             predicted_proba = aggregate_proba_ensemble_weighted(
                 probabilities, competences)
         elif self.voting == 'meta':
-            self.metavoter.predict()
+
+            # Predict classes
+            predicted_proba = self.metavoter.predict_proba(per_clf_feats)
             
         return predicted_proba
 

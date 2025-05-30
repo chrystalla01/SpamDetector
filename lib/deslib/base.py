@@ -61,6 +61,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.n_jobs = n_jobs
         self.voting = voting
         self.metavoter = metavoter
+
         self.knn_options = knn_options if knn_options is not None else {}
 
         # Check optional dependency
@@ -136,8 +137,6 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.roc_algorithm_.fit(X_dsel, y_dsel)
         self.BKS_DSEL_ = self._predict_base(self.DSEL_data_)
         self.DSEL_processed_ = self.BKS_DSEL_ == y_dsel[:, np.newaxis]
-        self.PCA_ = pca = PCA(n_components=5)
-        self.X_pca_ = pca.fit_transform(X)
 
         return self
 
@@ -283,6 +282,13 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         pass
 
+    @abstractmethod
+    def _predict_proba_with_raw_outputs(self, predictions, probabilities=None,competence_region=None, distances=None, DFP_mask=None):
+        """Predicts the probabilities of of a query, using a DES selector and building a 
+        meta-feature vector with masked outputs, preserving classifier order in the output.
+        """
+        pass
+    
     def predict(self, X):
         """Predict the class label for each sample in X.
 
@@ -398,12 +404,12 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         )
 
         # Estimate competence and get DFP mask
-        competences = self.estimate_competence(
-            competence_region=neighbors,
-            distances=distances,
-            predictions=base_probas
-        )
-        DFP_mask = self._get_DFP_mask(neighbors)
+        #competences = self.estimate_competence(
+        #    competence_region=neighbors,
+        #    distances=distances,
+        #    predictions=base_preds
+        #)
+        #DFP_mask = self._get_DFP_mask(neighbors)
 
         for i in range(n_samples):
             # Ensemble-level stats
@@ -412,19 +418,26 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             #disagreement = self._classifier_disagreement(base_probas[i])
             
 
-            avg_distance = distances[i].mean()
-            min_distance = distances[i].min()
-            max_distance = distances[i].max()
+            #avg_distance = distances[i].mean()
+            #min_distance = distances[i].min()
+            #max_distance = distances[i].max()
 
             # Per-classifier features: [competence, prob_1, ..., prob_n]
-            per_clf_feats = []
-            for c in range(n_classifiers):
-                per_clf_feats.append(competences[i, c])
-                per_clf_feats.extend(base_probas[i, c])
+            #per_clf_feats = []
+            #for c in range(n_classifiers):
+            #    per_clf_feats.append(competences[i, c])
+            #    per_clf_feats.extend(base_probas[i, c])
+                
+            features_with_selection = self.predict_proba_with_raw_outputs(
+                predictions=base_preds[i],
+                probabilities=base_probas[i],
+                competence_region=neighbors[i],
+                distances=distances[i],
+                DFP_mask=self.DFP)
 
             #per_clf_feats.extend(DFP_mask[i])
             #self.X_pca_ = self.PCA_.transform(X[i].reshape(1, -1))
-            meta_features.append(per_clf_feats)
+            meta_features.append(features_with_selection)
         return np.array(meta_features)
     
     def _ensemble_entropy(self, probas):

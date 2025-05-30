@@ -1,5 +1,6 @@
 import os
 import sys
+
 sys.path.append(os.path.join(os.path.dirname(__file__), '../lib'))
 
 
@@ -16,6 +17,7 @@ from src.classifier.implementations.SVM.SVM import SVM
 from src.classifier.implementations.RandomForest.RandomForest import RandomForest
 from src.classifier.implementations.OneClassSVM.OneClassSVM import OneClassSVM
 from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
+from src.classifier.implementations.MetaClassifier.MetaClfLightGBM import MetaClassifierLightGBM
 from src.util.debug import Log
 
 X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bound=44400, upper_bound=44500)
@@ -31,8 +33,10 @@ RandomForest =  RandomForest().load()
 OneClassSVM = OneClassSVM().load()
 ExtraTrees= ExtraTrees().load()
 
+Metaclassifier = MetaClassifierLightGBM().load()
 
-des = KNORAE(pool_classifiers=[LightGBM, LogisticRegression,QDAclf, NaiveBayes, MLP, RandomForest, ExtraTrees, SVM, XGBoost]).fit(X, y)
+
+des = KNORAE(pool_classifiers=[LightGBM, LogisticRegression,QDAclf, NaiveBayes, MLP, RandomForest, ExtraTrees, SVM, XGBoost], voting='meta', me).fit(X, y)
 
 Log().debug(f"Metafeatures : [entropy] [///disagreement] [min_distance] [max_distance] [avg_distance] [[competency, ham_proba, spam_proba]*n_classifiers] [dfp_mask]")
 Log().debug(f"Metafeatures : {des.predict_raw_meta_features(X[1].reshape(1, -1))}") # Should be spam
