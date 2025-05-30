@@ -84,6 +84,11 @@ class OneClassSVM(AbstractClassifier):
         return float(f1_score(y, preds))
 
 
+    # Public wrapper methods if not provided by the abstract base:
+    def fit(self, X: NDArray[Any], y: NDArray[Any] = None) -> "OneClassSVMClassifier":
+        """Public fit that uses the internal _fit_train method."""
+        self._fit_init()
+        return self._fit_train(X, y)
 
 if __name__ == "__main__":
     # Import here to avoid circular imports

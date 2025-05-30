@@ -1,4 +1,3 @@
-
 from typing import Any, Dict, List
 
 import numpy as np
@@ -189,5 +188,11 @@ class MetavoterOptimizerlessPipeline(_AbstractOptimizerlessPipeline, MetavoterDa
         self.classifier.set_params(**{'input_size': len(getattr(self, 'X_train')[0])})
         self.classifier.fit(getattr(self, 'X_all'), getattr(self, 'y_all'))
         
+
+class TextTrainerPipeline(_AbstractOptimizerlessPipeline, TextDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any]) -> None:
+        super().__init__(classifier)
+
 
     

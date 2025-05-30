@@ -10,6 +10,7 @@ from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
 from src.util.debug import Log
+from src.des.anomaly_detector import AnomalyDetector
 
 # Google Drive file IDs for FAISS indices
 FAISS_INDICES = {
@@ -83,7 +84,7 @@ def download_faiss_index(knora_version, k):
     
     return index_path
 
-def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_version='knora-e'):
+def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_version='knora-e', use_anomaly_detection=True, distance_threshold=1.0):
     """
     Classify an email as spam or ham using Dynamic Ensemble Selection with FAISS for the nearest neighbors
     
@@ -92,9 +93,11 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
         k: Number of nearest neighbors to consider for KNORA selection and voting (must be > 1)
         voting_mechanism: Voting mechanism to use on the selected classifiers' predictions
         knora_version: Version of KNORA to use ('knora-e' or 'knora-u')
+        use_anomaly_detection: Whether to use anomaly detection for BERT fallback
+        distance_threshold: Distance threshold for anomaly detection
         
     Returns:
-        dict: Classification result with details
+        str: Classification result ('ham' or 'spam')
     """
     # Ensure k is at least 2
     if k < 2:
@@ -108,15 +111,40 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
  
     X_train, y_train = load_training_data()
     if X_train is None or y_train is None:
-        return {
-            "classification": "unknown",
-            "confidence": 0.0,
-            "error": "No training data available"
-        }
+        return "unknown"
     
     # Download FAISS index if needed and get the path
     index_path = download_faiss_index(knora_version, k)
     
+    # Check for anomaly and use BERT if needed
+    anomaly_detector = None
+    if use_anomaly_detection:
+        try:
+            anomaly_detector = AnomalyDetector(distance_threshold=distance_threshold)
+            anomaly_detector.load_index(index_path)
+            
+            anomaly_score = anomaly_detector.get_distance_to_nearest(email_vector)
+            print(f"Anomaly score: {anomaly_score}")
+            
+            if anomaly_detector.is_anomaly(email_vector):
+                Log().info("Anomaly detected, using BERT fallback", __name__)
+                # Use BERT classifier
+                from src.classifier.implementations.BERT.BERT import BertClassifier
+                bert_classifier = BertClassifier()
+                bert_classifier.load()
+                
+                prediction = bert_classifier.predict([non_embedded_email])
+                if prediction[0] == 0:
+                    return "ham"
+                elif prediction[0] == 1:
+                    return "spam"
+                else:
+                    return "unknown"
+                    
+        except Exception as e:
+            Log().warning(f"Anomaly detection failed: {e}. Using normal classification.", __name__)
+    
+    # Normal DES classification
     # Load and prepare classifiers
     classifiers = load_classifiers()
     #fitted_classifiers = []

@@ -1,5 +1,3 @@
-
-
 from abc import ABC, abstractmethod
 from typing import Any, Dict, List
 import warnings
@@ -14,9 +12,7 @@ import skopt
 
 from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from src.database.metaclassifier_features_db_connection import MetaclassifierFeaturesDatabaseConnection
-
+from src.database.data_split_database_connection import DataSplitDatabaseConnection
 from src.util.debug import Log, Timer
 from src.vectorizer.vectorizers import CountVectorizer, TfidfNgramVectorizer
 import gc
@@ -89,16 +85,19 @@ class AbstractPipeline(ABC):
         
         # Predict for each datapoint ant write to database (maintains original data order from embedding db)
         for x, y in zip(X_all, y_all):
-            x = x.reshape(1, -1)
-            result : ntp.NDArray[int_] = self.classifier.predict(x)
-            self.classifier.add_prediction_info(True if result[[0]] == 1 else False, True if y == 1 else False)
+            # Skip reshape if x is a string (raw email)
+            if isinstance(x, str):
+                result = self.classifier.predict([x])
+            else:
+                x = x.reshape(1, -1)
+                result = self.classifier.predict(x)
+            self.classifier.add_prediction_info(True if result[0] == 1 else False, True if y == 1 else False)
 
         
 class AbstractDataLoader(ABC):
     
     def __init__(self) -> None:
-        self._data_db = EmbeddingsDatabaseConnection()
-        self._metavoter_db = MetaclassifierFeaturesDatabaseConnection()
+        self._data_db = DataSplitDatabaseConnection()
         super().__init__()
         
     @abstractmethod
@@ -160,7 +159,7 @@ class SbertVectorDataMixin(AbstractDataLoader):
         Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
-        self.X_all, self.y_all = self._data_db.get_all_sbert_vectors_labels()
+        self.X_all, self.y_all = self._data_db.get_classifier_pool_vectors_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
         
         # Convert to dense numpy arrays
@@ -186,8 +185,17 @@ class TextDataMixin(AbstractDataLoader):
         Log().info("Loading data...", self)
         timer = Timer()  
         timer.start("Data loading")
-        self.X_all, self.y_all = self._data_db.get_all_strings_labels()
+        self.X_all, self.y_all = self._data_db.get_classifier_pool_strings_labels()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+
+        # Convert to dense numpy arrays
+        self.X_all = np.asarray(self.X_all, dtype=object)
+        self.X_train = np.asarray(self.X_train, dtype=object)
+        self.X_test = np.asarray(self.X_test, dtype=object)
+
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
         #Log().info(f"X data preview: {self.X_all[:1]}")
         #Log().info(f"y data preview: {self.y_all[:1]}")
         timer.stop()
@@ -204,7 +212,7 @@ class CountVectorDataMixin(AbstractDataLoader):
         timer.start("Data loading")
         
         # Get strings temporarily
-        self.X_all, self.y_all = EmbeddingsDatabaseConnection().get_all_count_vectors_labels()
+        self.X_all, self.y_all = self._data_db.get_classifier_pool_count_vectors_labels()
         
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
         
@@ -233,7 +241,7 @@ class TFIDFVectorDataMixin(AbstractDataLoader):
         timer.start("Data loading")
         
         # Get strings temporarily
-        X_all_str, self.y_all = self._data_db.get_all_strings_labels()
+        X_all_str, self.y_all = self._data_db.get_classifier_pool_strings_labels()
         
         self.X_all = CountVectorizer().vectorize(X_all_str)
         
