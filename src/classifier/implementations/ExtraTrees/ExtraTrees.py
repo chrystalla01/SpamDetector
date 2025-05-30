@@ -52,9 +52,9 @@ if __name__ == "__main__":
     from skopt.space import Integer, Real, Categorical
 
     hyperparameter_space = [
-        Integer(50, 300, name="n_estimators"),
-        Integer(2, 20, name="min_samples_split"),
-        Integer(1, 10, name="min_samples_leaf"),
+        Integer(50, 150, name="n_estimators"),
+        Integer(5, 20, name="min_samples_split"),
+        Integer(10, 20, name="min_samples_leaf"),
         Categorical(['sqrt', 'log2'], name="max_features"),
         Integer(5, 50, name="max_depth")
     ]

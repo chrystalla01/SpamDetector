@@ -8,7 +8,7 @@ from src.util.debug import Log
 class XGBoost(AbstractClassifier):
     def __init__(self, n_estimators=100, learning_rate=0.1, max_depth=6,
                  subsample=1.0, colsample_bytree=1.0, use_label_encoder=False,
-                 eval_metric='logloss', random_state=42) -> None:
+                 eval_metric='logloss', random_state=99) -> None:
         self.n_estimators = n_estimators
         self.learning_rate = learning_rate
         self.max_depth = max_depth
@@ -54,7 +54,7 @@ class XGBoost(AbstractClassifier):
 
 
 if __name__ == "__main__":
-    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline
+    from src.classifier.trainer.pipeline import SbertTrainerPipeline
     from skopt.space import Integer, Real, Categorical
 
     hyperparameter_space = [
@@ -65,7 +65,7 @@ if __name__ == "__main__":
         Real(0.5, 1.0, name="colsample_bytree")
     ]
     
-    classifier = XGBoost(random_state=99)
+    classifier = XGBoost(random_state=99, n_estimators=300, max_depth=20)
     
-    BayesianSbertTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    SbertTrainerPipeline(classifier=classifier).train()
     

@@ -122,15 +122,27 @@ def sbert_classifier_region_of_competence():
     from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
     from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
     from src.classifier.implementations.QDA.QDA import QDA
+    from src.classifier.implementations.MLP.MLP import MLP
+    from src.classifier.implementations.XGBoost.XGBoost import XGBoost
+    from src.classifier.implementations.SVM.SVM import SVM
+    from src.classifier.implementations.RandomForest.RandomForest import RandomForest
+    from src.classifier.implementations.OneClassSVM.OneClassSVM import OneClassSVM
+    from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
 
     Log().info("Loading data...")
-    X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bound=1, upper_bound=30000)
+    X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bound=1, upper_bound=45000)
 
     classifiers = {
         'LogisticRegression': LogisticRegression().load(),
         'LightGBM': LightGBM().load(),
         'QDA': QDA().load(),
         'NaiveBayes': NaiveBayes().load(),
+        'XGBoost' : XGBoost().load(),
+        'MLP' : MLP().load(),
+        'SVM' : SVM().load(),
+        'RandomForest' : RandomForest().load(),
+        #'OneClassSVM' : OneClassSVM().load(),
+        'ExtraTrees' : ExtraTrees().load()
     }
 
     classifier_correctness = {}
@@ -161,7 +173,7 @@ def sbert_classifier_region_of_competence():
         plt.title(f'Competence Region for {clf_name}')
         plt.xlabel('t-SNE x')
         plt.ylabel('t-SNE y')
-        plt.legend(title='Prediction Correctness', labels=['Incorrect', 'Correct'])
+        plt.legend(title='Prediction Correctness', labels=['Correct', 'Incorrect'])
         plt.grid(True)
         plt.tight_layout()
         plt.show()
@@ -173,7 +185,7 @@ def sbert_classifier_region_of_competence():
     scatter = plt.scatter(
         X_tsne[:, 0], X_tsne[:, 1],
         c=correct_counts,
-        cmap="rocket",   # Use one-color hue range
+        cmap="rocket",
         s=10,
         alpha=0.8
     )
@@ -182,8 +194,8 @@ def sbert_classifier_region_of_competence():
     cbar.set_label('Number of classifiers correct')
 
     plt.title('Classifier Agreement Heatmap (t-SNE space)')
-    plt.xlabel('t-SNE 1')
-    plt.ylabel('t-SNE 2')
+    plt.xlabel('t-SNE x')
+    plt.ylabel('t-SNE y')
     plt.grid(True)
     plt.tight_layout()
     plt.show()
@@ -191,6 +203,6 @@ def sbert_classifier_region_of_competence():
 if __name__ == "__main__":
     #tsne_sbert()
     #class_split_per_feature_metavoter()
-    #sbert_classifier_region_of_competence()
+    sbert_classifier_region_of_competence()
     pca_metavoter()
     tsne_metavoter()

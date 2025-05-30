@@ -10,6 +10,12 @@ from src.classifier.implementations.LogisticRegression.LogisticRegression import
 from src.classifier.implementations.LightGBM.LightGBM import LightGBM
 from src.classifier.implementations.QDA.QDA import QDA
 from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
+from src.classifier.implementations.MLP.MLP import MLP
+from src.classifier.implementations.XGBoost.XGBoost import XGBoost
+from src.classifier.implementations.SVM.SVM import SVM
+from src.classifier.implementations.RandomForest.RandomForest import RandomForest
+from src.classifier.implementations.OneClassSVM.OneClassSVM import OneClassSVM
+from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.util.debug import Log
 
@@ -19,8 +25,14 @@ LogisticRegressionclf = LogisticRegression().load()
 LightGBMclf = LightGBM().load()
 QDAclf = QDA().load()
 NaiveBayes = NaiveBayes().load()
+MLP = MLP().load()
+XGBoost = XGBoost().load()
+SVM = SVM().load()
+RandomForest =  RandomForest().load()
+OneClassSVM = OneClassSVM().load()
+ExtraTrees= ExtraTrees().load()
 
-des = KNORAE(pool_classifiers=[LightGBMclf, LogisticRegressionclf, QDAclf, NaiveBayes]).fit(X[:25000], y[:25000])
+des = KNORAE(pool_classifiers=[LightGBMclf, LogisticRegressionclf,QDAclf, NaiveBayes, MLP, XGBoost, SVM, RandomForest, ExtraTrees]).fit(X[:25000], y[:25000])
 
 features = des.predict_raw_meta_features(X[25001:])
 pred_act = des.predict(X[25001:])

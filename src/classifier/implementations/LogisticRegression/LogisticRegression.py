@@ -17,12 +17,10 @@ class LogisticRegression(AbstractClassifier):
         self.max_iter = max_iter
     
     def _predict(self, X: NDArray[Any]) -> NDArray[int_]:
-        pred = self.model_.predict(X)
         return self.model_.predict(X)
         
     def _predict_proba(self, X: NDArray[Any]) -> NDArray[float64]:
-        probs = self.model_.predict_proba(X)
-        return probs
+        return self.model_.predict_proba(X)
     
     def _fit_init(self) -> None:
         # Instantiate model (have to use model_)
