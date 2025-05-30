@@ -36,10 +36,12 @@ def load_classifiers():
     Returns:
         list: List of trained classifier objects
     """
-    cm = ClassifierManager()
-    classifiers = cm.get_all_classifiers()
+    log_reg =  ClassifierManager().get_classifier("LogisticRegression")
+    gbm = ClassifierManager().get_classifier("LightGBM")
+    
+    
     # TODO remove this once  rule-based is ready
-    return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower() and 'class' not in name.lower()}
+    return {log_reg, gbm}
 
 def download_faiss_index(knora_version, k):
     """
@@ -64,7 +66,7 @@ def download_faiss_index(knora_version, k):
     # Download from gdrive if needed
     if not os.path.exists(index_path):
         if index_key in FAISS_INDICES:
-            Log().info(f"Downloading FAISS index for {index_key} from Google Drive...", __name__)
+            Log().info(f"Downloading FAISS index for {index_key} from Google Drive...")
             print(f"\n[DEBUG] *** DOWNLOADING INDEX {index_key} FROM GOOGLE DRIVE ***")
             print(f"[DEBUG] File doesn't exist locally: {index_path}")
             print(f"[DEBUG] Using Google Drive ID: {FAISS_INDICES[index_key]}")
@@ -74,7 +76,7 @@ def download_faiss_index(knora_version, k):
             print(f"[DEBUG] File exists after download: {os.path.exists(index_path)}")
             print(f"[DEBUG] File size: {os.path.getsize(index_path) if os.path.exists(index_path) else 0} bytes\n")
         else:
-            Log().info(f"No pre-built FAISS index found for {index_key}. Will build from scratch.", __name__)
+            Log().info(f"No pre-built FAISS index found for {index_key}. Will build from scratch.")
             print(f"\n[DEBUG] *** NO PRE-BUILT INDEX FOUND FOR {index_key} ***")
             print(f"[DEBUG] Will build from scratch during knora.fit() call")
     else:
@@ -145,19 +147,19 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
     # Normal DES classification
     # Load and prepare classifiers
     classifiers = load_classifiers()
-    fitted_classifiers = []
-    for name, clf in classifiers.items():
-        if not clf.__sklearn_is_fitted__():
-            clf.fit(X_train, y_train)
-        fitted_classifiers.append(clf)
+    #fitted_classifiers = []
+    #for name, clf in classifiers.items():
+    #    if not clf.__sklearn_is_fitted__():
+    #        clf.fit(X_train, y_train)
+    #    fitted_classifiers.append(clf)
     
-    if len(fitted_classifiers) < 2:
-        raise ValueError(f"Need at least 2 classifiers for KNORA but only have {len(fitted_classifiers)}")
+    #if len(fitted_classifiers) < 2:
+    #    raise ValueError(f"Need at least 2 classifiers for KNORA but only have {len(fitted_classifiers)}")
     
     # Create the appropriate KNORA classifier with our configured FAISS KNN
     if knora_version == 'knora-e':
         knora = KNORAE(
-            pool_classifiers=fitted_classifiers,
+            pool_classifiers=classifiers,
             k=k,
             knn_classifier='faiss',
             voting=voting_mechanism,
@@ -165,7 +167,7 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
         )
     else:
         knora = KNORAU(
-            pool_classifiers=fitted_classifiers,
+            pool_classifiers=classifiers,
             k=k,
             knn_classifier='faiss',
             voting=voting_mechanism,
@@ -176,12 +178,14 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', knora_versi
     knora.fit(X_train, y_train)
     
     # Get prediction
+    #pred = knora.predict()
     pred = knora.predict(email_vector.reshape(1, -1))
+    Log().debug(f"DES Prediction : {pred}")
     
     # Convert numeric prediction to email label
     if pred[0] == 0:
         label = "ham"
-    elif pred[0] == 1:
+    else:
         label = 'spam'
     
     return label

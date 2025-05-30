@@ -10,12 +10,6 @@ from typing import Any, Dict, Self
 class NaiveBayes(AbstractClassifier):
     
     def __init__(self, var_smoothing=1e-11,priors=None ) -> None:
-        # ensure base directory exists first
-        performance_db_dir = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 
-            "..", "..", "data", "performance"
-        )
-        os.makedirs(performance_db_dir, exist_ok=True)
         self.var_smoothing = var_smoothing
         self.priors = priors
     
@@ -49,9 +43,7 @@ class NaiveBayes(AbstractClassifier):
 
 if __name__ == "__main__":
     # Import should be here to avoid circular import issue when : pipeline is initializing classifier -> classifier imports pipeline -> [x] pipeline is partially initialized
-    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
-    from src.classifier.trainer.pipeline import GridSearchCVPipeline
-    from src.classifier.trainer.pipeline import GBRTPipeline
+    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline
 
     hyperparameter_space = [
         Real(1e-11, 1e-7, prior='log-uniform', name='var_smoothing'),
@@ -61,8 +53,4 @@ if __name__ == "__main__":
     classifier = NaiveBayes(var_smoothing=1e-11, priors=None)
     
     # Call trainer
-    BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
-    
-    GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=1).train() # Does not use optimizer function so you wont see progress
-    
-    GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    BayesianSbertTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()

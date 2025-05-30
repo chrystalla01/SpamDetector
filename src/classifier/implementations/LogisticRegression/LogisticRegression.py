@@ -44,9 +44,8 @@ class LogisticRegression(AbstractClassifier):
 
 if __name__ == "__main__":
     # Import should be here to avoid circular import issue when : pipeline is initializing classifier -> classifier imports pipeline -> [x] pipeline is partially initialized
-    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
-    from src.classifier.trainer.pipeline import GridSearchCVPipeline
-    from src.classifier.trainer.pipeline import GBRTPipeline
+    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline
+    
     # Set Hyperparameter space 
     hyperparameter_space = [
             Categorical(['l2', 'l1'], name='penalty'),   
@@ -59,9 +58,9 @@ if __name__ == "__main__":
     classifier = LogisticRegression(random_state=99)
     
     # Call trainer
-    #BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
+    BayesianSbertTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     
-    GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
+    #GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=8, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
     
     #GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     

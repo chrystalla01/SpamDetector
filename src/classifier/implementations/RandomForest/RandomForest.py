@@ -15,8 +15,6 @@ import copy
 class RandomForest(AbstractClassifier):
 
     def __init__(self, random_state=99, n_estimators=100, max_depth=None, max_features="sqrt", criterion="gini") -> None:
-        
-      
         self.random_state = random_state
         self.n_estimators = n_estimators
         self.max_depth = max_depth
@@ -46,9 +44,7 @@ class RandomForest(AbstractClassifier):
             if hasattr(self, key):
                 setattr(self, key, value)
                 
-
         if getattr(self, "model_", None) is not None:
-          
             model_params = {k: v for k, v in params.items() if k in self.model_.get_params()}
             if model_params:
                 self.model_.set_params(**model_params)
@@ -64,8 +60,6 @@ class RandomForest(AbstractClassifier):
 
     def _optimizer(self, hyperparameters: dict[str, Any]) -> float | None:
         return None
-    
-    
 
     def _more_tags(self) -> Dict[str, Any]:
         """Define scikit-learn estimator tags."""
@@ -78,38 +72,17 @@ class RandomForest(AbstractClassifier):
         }
 
 
-classifier = RandomForestSK()
-pickle.dumps(classifier)
-
 if __name__ == "__main__":
-    from src.classifier.trainer.pipeline import BayesianTrainerPipeline
-    from src.classifier.trainer.pipeline import GridSearchCVPipeline
-    from src.classifier.trainer.pipeline import GBRTPipeline
+    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline
 
     hyperparameter_space = [
-        Integer(50, 100, name='n_estimators'),
-        Integer(3, 10, name='max_depth'),
+        Integer(50, 150, name='n_estimators'),
+        Integer(10, 30, name='max_depth'),
         Categorical(['sqrt', 'log2'], name='max_features'),
         Categorical(['gini', 'entropy'], name='criterion')
     ]
 
     classifier = RandomForest(n_estimators=100, max_depth=10, max_features="sqrt", criterion="gini")
 
-    def make_picklable(obj):
-        safe = copy.deepcopy(obj)
-        if hasattr(safe, 'logger'):
-            del safe.logger  
-        return safe
+    BayesianSbertTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()
     
-    classifier = make_picklable(classifier)
-
-    try:
-        pickle.dumps(classifier)
-    except Exception as e:
-        print(f"Pickling failed: {e}")
-
-BayesianTrainerPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=1).train()
-    
-#GridSearchCVPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, n_jobs=-1, grid_search_cv_folds=8, n_catagories_from_ranges=8).train() # Does not use optimizer function so you wont see progress
-    
-#GBRTPipeline(hyperparameter_space=hyperparameter_space, classifier=classifier, invalid_param_penalty = 0.14, n_calls=10).train()

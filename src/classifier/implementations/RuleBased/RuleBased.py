@@ -16,13 +16,10 @@ from imodels import RuleFitClassifier
 
 class RuleBased(AbstractClassifier):
     
-    def __init__(self, n_estimators_ensemble = 4, n_estimators = 4, tree_size=4, max_rules = 30, ensemble_voting = 'soft') -> None:
-        self.n_estimators_ensemble = n_estimators_ensemble
+    def __init__(self, n_estimators = 4, tree_size=4, max_rules = 30) -> None:
         self.n_estimators = n_estimators
         self.tree_size = tree_size
         self.max_rules = max_rules
-        self.ensemble_voting = ensemble_voting
-        self.set_data_type("count")
     
     # Override
     def predict(self, X) -> NDArray[int_]:
@@ -139,7 +136,6 @@ if __name__ == "__main__":
     hyperparameter_space = [
         Integer(1, 40, name='n_estimators'),
         Integer(2, 40, prior='log-uniform', name='tree_size'),
-        #Categorical(['hard', 'soft'], name='ensemble_voting'),
         Integer(30, 5000, prior='log-uniform', name='max_rules')
     ]
     

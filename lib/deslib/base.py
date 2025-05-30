@@ -11,14 +11,16 @@ import warnings
 from abc import abstractmethod, ABCMeta
 
 import numpy as np
-from scipy.stats import mode
+from scipy.stats import mode, entropy # added entropy for metafeature
 from sklearn.base import BaseEstimator, ClassifierMixin
+from sklearn.decomposition import PCA
 from sklearn.ensemble import BaseEnsemble, BaggingClassifier
 from sklearn.model_selection import train_test_split
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import LabelEncoder, normalize
 from sklearn.utils.validation import (check_X_y, check_is_fitted, check_array,
                                       check_random_state)
+from sklearn.exceptions import NotFittedError
 
 from deslib.util import KNNE
 from deslib.util import faiss_knn_wrapper
@@ -42,7 +44,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                  safe_k=None, IH_rate=0.30, needs_proba=False,
                  random_state=None, knn_classifier='knn',
                  knn_metric='minkowski', DSEL_perc=0.5, knne=False, n_jobs=-1,
-                 voting=None, knn_options=None):
+                 voting=None, metavoter=None, knn_options=None):
 
         self.pool_classifiers = pool_classifiers
         self.k = k
@@ -58,6 +60,8 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.knne = knne
         self.n_jobs = n_jobs
         self.voting = voting
+        self.metavoter = metavoter
+
         self.knn_options = knn_options if knn_options is not None else {}
 
         # Check optional dependency
@@ -65,6 +69,16 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             raise ImportError(
                 'Using knn_classifier="faiss" requires that the FAISS library '
                 'be installed.Please check the Installation Guide.')
+        
+        # Meta voter checks
+        if voting == 'meta' and metavoter == None:
+            raise ValueError(
+                "Using voting='meta' requires a trained metavoter to be passed to the class. Please provide a metavoter instance.")
+        
+        #if metavoter != None and not check_is_fitted(metavoter, "classes_"):
+        #    raise NotFittedError(
+        #        "Using voting='meta' requires a trained metavoter. Please use predict_raw_meta_features() to extract the features from a training set and train a scikit-learn classifier."
+        #    )
 
     def fit(self, X, y):
         """Prepare the DS model by setting the KNN algorithm and
@@ -235,24 +249,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         predicted_label : array of shape (n_samples)
             The predicted label for each query
         """
-        if self.voting == 'hard':
-            # Majority voting
-            votes = np.sum(predictions, axis=1)
-            return np.argmax(votes, axis=1)
-        elif self.voting == 'soft':
-            # Average probabilities
-            avg_proba = np.mean(probabilities, axis=1)
-            return np.argmax(avg_proba, axis=1)
-        elif self.voting == 'cluster':
-            # Cluster-based voting
-            # TODO: Implement cluster voting logic here
-            pass
-        elif self.voting == 'meta':
-            # Meta-classifier voting
-            # TODO: Implement meta-classifier voting logic here
-            pass
-        else:
-            raise ValueError("Invalid voting mechanism. Must be 'hard', 'soft', 'cluster', or 'meta'")
+        pass
 
     @abstractmethod
     def predict_proba_with_ds(self, predictions, probabilities,
@@ -285,6 +282,13 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         pass
 
+    @abstractmethod
+    def _predict_proba_with_raw_outputs(self, predictions, probabilities=None,competence_region=None, distances=None, DFP_mask=None):
+        """Predicts the probabilities of of a query, using a DES selector and building a 
+        meta-feature vector with masked outputs, preserving classifier order in the output.
+        """
+        pass
+    
     def predict(self, X):
         """Predict the class label for each sample in X.
 
@@ -300,7 +304,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         X = self._check_predict(X)
         preds = np.empty(X.shape[0], dtype=np.intp)
-        need_proba = self.needs_proba or self.voting == 'soft'
+        need_proba = self.needs_proba or self.voting == 'soft' or self.voting == 'meta'
 
         base_preds, base_probas = self._preprocess_predictions(X, need_proba)
         # predict all agree
@@ -374,6 +378,92 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                                                        DFP_mask)
                 probas[inds] = probas_ds
         return probas
+    
+    def predict_raw_meta_features(self, X):
+        """
+        Returns meta-feature vectors for each input sample.
+        Each vector includes:
+          - Entropy of ensemble average output
+          - Disagreement measure
+          - Mean distance to neighbors
+          - [competence, class_probs...] for each classifier (flattened)
+          - DFP mask (flattened, per classifier)
+        """
+        X = self._check_predict(X)
+        self._check_predict_proba()
+
+        # Get base predictions and probabilities
+        base_preds, base_probas = self._preprocess_predictions(X, req_proba=True)
+        n_samples, n_classifiers, n_classes = base_probas.shape
+
+        meta_features = []
+
+        # Compute region of competence info (for all samples)
+        distances, _, neighbors = self._IH_prediction(
+            X, np.arange(X.shape[0]), np.zeros((X.shape[0], self.n_classes_)), is_proba=True
+        )
+
+        # Estimate competence and get DFP mask
+        #competences = self.estimate_competence(
+        #    competence_region=neighbors,
+        #    distances=distances,
+        #    predictions=base_preds
+        #)
+        #DFP_mask = self._get_DFP_mask(neighbors)
+
+        for i in range(n_samples): 
+            feature = self._predict_proba_with_raw_outputs(
+                predictions=base_preds[i][np.newaxis, :],
+                probabilities=base_probas[i][np.newaxis, :],
+                competence_region=neighbors[i][np.newaxis, :],  # Add batch dim
+                distances=distances[i][np.newaxis, :],  
+                DFP_mask=self.DFP)
+            
+            meta_features.extend(feature)
+            
+        return meta_features
+    
+    def _ensemble_entropy(self, probas):
+        """
+        Compute entropy of the average class probabilities from an ensemble.
+
+        Parameters
+        ----------
+        probas : ndarray of shape (n_classifiers, n_classes)
+            The probability predictions from each classifier.
+
+        Returns
+        -------
+        ent : float
+            Entropy of the average ensemble prediction.
+        """
+        mean_proba = np.mean(probas, axis=0)
+        return entropy(mean_proba, base=2)
+    
+    def _classifier_disagreement(self, predictions):
+        """
+        Compute the pairwise disagreement among classifiers.
+
+        Parameters
+        ----------
+        predictions : ndarray of shape (n_classifiers,)
+            Predicted class labels by each classifier for a single sample.
+
+        Returns
+        -------
+        disagreement : float
+            Fraction of classifier pairs that disagree.
+        """
+        total_pairs = self.n_classifiers_ * (self.n_classifiers_ - 1) / 2
+        disagreements = 0
+
+        for i in range(self.n_classifiers_):
+            for j in range(i + 1, self.n_classifiers_):
+                if predictions[i] != predictions[j]:
+                    disagreements += 1
+
+        return disagreements / total_pairs if total_pairs > 0 else 0.0
+
 
     def _preprocess_predictions(self, X, req_proba):
         if req_proba:

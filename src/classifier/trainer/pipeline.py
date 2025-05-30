@@ -3,10 +3,10 @@ from typing import Any, Dict, List
 import numpy as np
 from scipy.optimize import OptimizeResult
 from sklearn.model_selection import GridSearchCV
-from src.classifier.trainer.base import AbstractPipeline, CountVectorDataMixin, OptimizerPipelineMixin, SbertVectorDataMixin, TextDataMixin, skopt_space_to_param_grid
+from src.classifier.trainer.base import AbstractPipeline, CountVectorDataMixin, MetavoterDataMixin, OptimizerPipelineMixin, SbertVectorDataMixin, TextDataMixin, skopt_space_to_param_grid
 from src.classifier.base import AbstractClassifier
 
-from src.util.debug import Log
+from src.util.debug import Log, Timer
 
 from typing import TYPE_CHECKING
 
@@ -154,9 +154,45 @@ class SbertTrainerPipeline(_AbstractOptimizerlessPipeline, SbertVectorDataMixin)
     def __init__(self, classifier: AbstractClassifier[Any]) -> None:
         super().__init__(classifier)
         
+class MetavoterBayesianPipeline(_AbstractBayesianTrainerPipeline, MetavoterDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any], hyperparameter_space, invalid_param_penalty=0.3, n_calls=10, n_jobs=6) -> None:
+        super().__init__(classifier, hyperparameter_space, invalid_param_penalty, n_calls, n_jobs)
+        
+    def _train(self) -> None:
+        # Optimize
+        timer = Timer()
+        timer.start("Optimizer")
+        
+        # Additional code for the metavoter to automatically set the input size based on current dataset
+        self._classifier.set_params(**{'input_size': len(getattr(self, 'X_train')[0])})
+        
+        ideal_params: List[Any] | Dict[str, Any] = self.optimize()
+        timer.stop()
+        
+        if ideal_params is []:
+            raise ValueError("Invalid value received after optimization: optimal hyperparameter list is empty")
+        
+        # Do final training with best params
+        self._final_train(ideal_params)
+        
+        # Will predict on all outside of hook
+        
+class MetavoterOptimizerlessPipeline(_AbstractOptimizerlessPipeline, MetavoterDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any]) -> None:
+        super().__init__(classifier)
+        
+    def _train(self) -> None:
+        # Additional code for the metavoter to automatically set the input size based on current dataset
+        self.classifier.set_params(**{'input_size': len(getattr(self, 'X_train')[0])})
+        self.classifier.fit(getattr(self, 'X_all'), getattr(self, 'y_all'))
+        
+
 class TextTrainerPipeline(_AbstractOptimizerlessPipeline, TextDataMixin):
     
     def __init__(self, classifier: AbstractClassifier[Any]) -> None:
         super().__init__(classifier)
+
 
     
