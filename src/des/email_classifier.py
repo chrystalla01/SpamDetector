@@ -1,5 +1,8 @@
 import sys
 import os
+
+import psutil
+from sklearn.naive_bayes import MultinomialNB
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
 import faiss
@@ -12,6 +15,7 @@ from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
 from src.util.debug import Log
+import pickle
 
 #Google Drive file IDs for KNORA indices only
 FAISS_INDICES = {
@@ -177,11 +181,39 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     
     return label
 
-# if __name__ == "__main__":
-#     from src.des.email_classifier import load_training_data
-#     from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import LinkSourceAnalyzer
-    
-#     X_train, y_train = load_training_data()
-#     clf = LinkSourceAnalyzer()
-#     clf.fit(X_train, y_train)
-#     clf.save()
+if __name__ == "__main__":
+    X_train, y_train = load_training_data()
+
+    try:
+        base_classifiers = list(load_classifiers().values())
+        print(f"[DEBUG] Loaded {len(base_classifiers)} classifiers")
+        for i, clf in enumerate(base_classifiers):
+            print(f"[DEBUG] Checking if classifier {i} is fitted: {type(clf)}")
+            if not clf.__sklearn_is_fitted__():
+                print(f"[DEBUG] Fitting classifier {i}")
+                clf.fit(X_train, y_train)
+            print("[DEBUG] Finished fitting classifiers")
+    except Exception as e:
+        print(f"[ERROR] Exception while loading or fitting classifiers: {e}")
+
+    meta_clf = MultinomialNB()  
+    metades = METADES(
+        pool_classifiers=base_classifiers,
+        k=5,  
+        meta_classifier=meta_clf
+    )
+
+    print(f"Memory usage before training: {psutil.virtual_memory().used / 1e9:.2f} GB")
+
+ 
+    metades.fit(X_train, y_train)
+
+    print(f"Memory usage after training: {psutil.virtual_memory().used / 1e9:.2f} GB")
+
+
+    # Pickle trained METADES model
+    save_path = os.path.join(os.path.dirname(__file__), "trained_metades.pkl")
+    with open(save_path, "wb") as f:
+        pickle.dump(metades, f)
+
+    print("[INFO] Trained METADES classifier has been pickled as 'trained_metades.pkl'.")

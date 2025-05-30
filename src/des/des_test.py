@@ -1,3 +1,4 @@
+import sys
 from src.des.email_classifier import classify_email
 import os
 import threadpoolctl
@@ -9,9 +10,20 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 file1 = open("src/des/fake_spam_email.txt", "r+")
 email_input = file1.read()
 
-print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
+try:
+   #print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
+   result = classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')
+   print("[DEBUG] classify_email returned:", result)
+
+except Exception as e:
+    print("[ERROR] Exception caught:", e)
+    import traceback
+    traceback.print_exc()
+    sys.exit(1)
+
+#print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
 # CORRECT OUTPUT
-print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-e')) 
+#print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-e')) 
 # CORRECT OUTPUT
-print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-u'))
+#print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-u'))
 # CORRECT OUTPUT
