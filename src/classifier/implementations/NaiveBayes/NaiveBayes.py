@@ -63,12 +63,14 @@ if __name__ == "__main__":
     classifier = NaiveBayes(var_smoothing=1e-11, priors=None)
     
 
-    BayesianSbertTrainerPipeline(
-        classifier=classifier, 
-        hyperparameter_space=hyperparameter_space, 
-        invalid_param_penalty=0.14, 
-        n_calls=10
-    ).train()
+    #BayesianSbertTrainerPipeline(
+    #    classifier=classifier, 
+    #    hyperparameter_space=hyperparameter_space, 
+    #    invalid_param_penalty=0.14, 
+    #    n_calls=10
+    #).train()
+    
+    SbertTrainerPipeline(classifier=classifier).train()
     
     # If you're using raw text:
     # BayesianTextTrainerPipeline(

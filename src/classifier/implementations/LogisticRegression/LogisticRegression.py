@@ -60,12 +60,14 @@ if __name__ == "__main__":
     classifier = LogisticRegression(random_state=99)
 
     # Choose appropriate trainer pipeline
-    BayesianSbertTrainerPipeline(
-        classifier=classifier,
-        hyperparameter_space=hyperparameter_space,
-        invalid_param_penalty=0.14,
-        n_calls=10
-    ).train()
+    #BayesianSbertTrainerPipeline(
+    #    classifier=classifier,
+    #    hyperparameter_space=hyperparameter_space,
+    #    invalid_param_penalty=0.14,
+    #    n_calls=10
+    #).train()
+    
+    SbertTrainerPipeline(classifier=classifier).train()
 
     # If you're using raw text:
     # BayesianTextTrainerPipeline(

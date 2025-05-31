@@ -3,6 +3,7 @@ import os
 
 import psutil
 from sklearn.naive_bayes import MultinomialNB
+
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
 import faiss
@@ -14,8 +15,10 @@ from lib.deslib.des.meta_des import METADES
 from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.classifier_manager import ClassifierManager
+from src.classifier.implementations.LightGBM.LightGBM import LightGBM
+from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
+from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
 from src.util.debug import Log
-import cloudpickle as pickle
 
 #Google Drive file IDs for KNORA indices only
 FAISS_INDICES = {
@@ -42,10 +45,11 @@ def load_classifiers():
     Returns:
         list: List of trained classifier objects
     """
-    cm = ClassifierManager()
-    classifiers = cm.get_all_classifiers()
-    # TODO remove this once rule-based is ready
-    return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower()}
+    
+    return { 
+            "LightGBM" : LightGBM().load(),
+            "NaiveBayes" : NaiveBayes().load(),
+            "LogisticRegression" : LogisticRegression().load()}
 
 def download_faiss_index(des_version, k):
     """

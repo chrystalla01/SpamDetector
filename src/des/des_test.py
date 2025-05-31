@@ -10,6 +10,9 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 file1 = open("src/des/fake_spam_email.txt", "r+")
 email_input = file1.read()
 
+import threadpoolctl, pprint
+pprint.pp(threadpoolctl.threadpool_info())
+
 try:
    #print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
    result = classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')

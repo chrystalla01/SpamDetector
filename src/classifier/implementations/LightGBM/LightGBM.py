@@ -90,7 +90,7 @@ class LightGBM(AbstractClassifier):
         return None
 
 if __name__ == "__main__":
-    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline
+    from src.classifier.trainer.pipeline import BayesianSbertTrainerPipeline, SbertTrainerPipeline
     hyperparameter_space = [
         Integer(20, 150, name='num_leaves'),  
         Integer(5, 15, name='max_depth'),     
@@ -100,11 +100,13 @@ if __name__ == "__main__":
     ]
 
     classifier = LightGBM(random_state=99)
-
-    pipeline = BayesianSbertTrainerPipeline(
-        classifier=classifier,
-        hyperparameter_space=hyperparameter_space,
-        invalid_param_penalty=0.14,
-        n_calls=10
-    )
-    pipeline.train()
+    
+    SbertTrainerPipeline(classifier=classifier).train()
+    
+    #pipeline = BayesianSbertTrainerPipeline(
+    #    classifier=classifier,
+    #    hyperparameter_space=hyperparameter_space,
+    #    invalid_param_penalty=0.14,
+    #    n_calls=10
+    #)
+    #pipeline.train()
