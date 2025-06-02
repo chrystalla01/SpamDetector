@@ -17,6 +17,7 @@ dependencies:
   - scikit-learn=1.5.1
   - pytest
   - loguru # Logging
+  - sentencepiece
   - pip
   - sentencepiece
   - pip:
