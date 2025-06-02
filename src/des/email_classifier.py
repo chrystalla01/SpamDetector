@@ -96,7 +96,8 @@ def download_faiss_index(des_version, k):
     
     return index_path
 
-def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version='knora-e'):
+# TODO: change the threshold to whatever works best
+def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version='knora-e', use_anomaly_detection=False, distance_threshold=1.0):
     """
     Classify an email as spam or ham using Dynamic Ensemble Selection with FAISS for the nearest neighbors
     
@@ -133,7 +134,9 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     index_path = download_faiss_index(des_version, k)
     
     # Check for anomaly and use BERT if needed
-    anomaly_detector = None
+    anomaly_detector = AnomalyDetector()
+
+
     if use_anomaly_detection:
         try:
             anomaly_detector = AnomalyDetector(distance_threshold=distance_threshold)

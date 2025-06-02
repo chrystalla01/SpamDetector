@@ -44,7 +44,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                  safe_k=None, IH_rate=0.30, needs_proba=False,
                  random_state=None, knn_classifier='knn',
                  knn_metric='minkowski', DSEL_perc=0.5, knne=False, n_jobs=-1,
-                 voting=None, metavoter=None, knn_options=None):
+                 voting=None, metavoter=None, mode=None, knn_options=None):
 
         self.pool_classifiers = pool_classifiers
         self.k = k
@@ -61,6 +61,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.n_jobs = n_jobs
         self.voting = voting
         self.metavoter = metavoter
+        self.mode = mode
 
         self.knn_options = knn_options if knn_options is not None else {}
 
@@ -87,7 +88,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
 
         Parameters
         ----------
-        X : array of shape (n_samples, n_features)
+        X : array of shape (n_samples, n_features) or array of strings
             The input data.
 
         y : array of shape (n_samples)
@@ -98,6 +99,19 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self
         """
         self.random_state_ = check_random_state(self.random_state)
+        
+        # Handle string data by converting to vectors before validation
+        self._is_original_string_data = self._is_string_data(X)
+        if self._is_original_string_data:
+            # Convert string data to vectors once and store vectorizer
+            X = self._convert_strings_to_vectors(X)
+            y = np.array(y)
+            warnings.warn(
+                "String data detected. Converting to vectors using SBERT.",
+                category=RuntimeWarning
+            )
+        
+        # Now everything is numerical
         X, y = self._validate_data(
             X,
             y,
@@ -106,6 +120,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             order="C",
             accept_large_sparse=False,
         )
+        self.n_features_ = X.shape[1]
 
         # Check if the pool of classifiers is None.
         # If yes, use a BaggingClassifier for the pool.
@@ -123,6 +138,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             self.estimator_features_ = \
                 np.array(self.pool_classifiers_.estimators_features_)
         else:
+            # Now everything is numerical data
             indices = np.arange(X.shape[1])
             self.estimator_features_ = np.tile(indices,
                                                (self.n_classifiers_, 1))
@@ -332,13 +348,81 @@ class BaseDS(BaseEstimator, ClassifierMixin):
     def _check_predict(self, X):
         check_is_fitted(self,
                         ["DSEL_processed_", "DSEL_data_", "DSEL_target_"])
-        X = check_array(X)
+        
+        # Check if original training data was strings and convert thr query
+        if hasattr(self, '_is_original_string_data') and self._is_original_string_data:
+            if self._is_string_data(X):
+                # Convert query strings to vectors using the stored SBERT vectorizer
+                X = self._convert_query_strings_to_vectors(X)
+            X = np.asarray(X, dtype=np.float64)
+        else:
+            # Standard validation for numerical data
+            X = check_array(X)
+            
         if self.n_features_ != X.shape[1]:
             raise ValueError("Number of features of the model must "
                              "match the input. Model n_features is {0} and "
                              "input n_features is {1}."
                              "".format(self.n_features_, X.shape[1]))
         return X
+    
+    def _convert_query_strings_to_vectors(self, X):
+        """Convert query string data to vectors using the stored SBERT vectorizer.
+        
+        Parameters
+        ----------
+        X : array of strings
+            Query string data
+            
+        Returns
+        -------
+        X_vectorized : array of shape (n_samples, n_features)
+            Vectorized query data
+        """
+        X = np.array(X, dtype=object) if not isinstance(X, np.ndarray) else X
+        
+        return np.array([self._string_vectorizer.vectorize(text) for text in X])
+
+    def _is_string_data(self, X):
+        """Check if the input data contains strings rather.
+        We do that by checking the first few elements of the input data.
+        
+        Parameters
+        ----------
+        X : list
+            
+        Returns
+        -------
+        bool
+            True if data appears to be string/text data, False if numerical
+        """
+
+        if not isinstance(X, np.ndarray):
+            X = np.array(X)
+        
+        # We compare to object here because of python lists
+        # also this doesn't conflict with vectors as they are float64 not object
+        if X.ndim == 1 and X.dtype == object:
+            return True
+        
+        if X.ndim == 2 and X.dtype == object:
+            return True
+            
+        
+        try:
+            sample_size = min(5, len(X))
+            for i in range(sample_size):
+                if isinstance(X[i], str):
+                    return True
+                # Handle nested lists in case previous 2 checks fail
+                elif hasattr(X[i], '__iter__') and not isinstance(X[i], (str, bytes)):
+                    first_elem = next(iter(X[i]), None)
+                    if isinstance(first_elem, str):
+                        return True
+        except (IndexError, TypeError):
+            pass
+        
+        return False
 
     def predict_proba(self, X):
         """Estimates the posterior probabilities for sample in X.
@@ -619,7 +703,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         Parameters
         ----------
         X : array of shape (n_samples, n_features)
-            The Input data.
+            The Input data (now always numerical after conversion).
 
         y : array of shape (n_samples)
             class labels of each sample in X.
@@ -627,7 +711,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.DSEL_data_ = X
         self.DSEL_target_ = y
         self.n_classes_ = self.classes_.size
-        self.n_features_ = X.shape[1]
+
+        # All data is now numerical with proper n_features_
+        if not hasattr(self, 'n_features_') or self.n_features_ is None:
+            self.n_features_ = X.shape[1]
         self.n_samples_ = self.DSEL_target_.size
 
     def _set_region_of_competence_algorithm(self, X):
@@ -635,6 +722,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         algorithm = "auto"
         metric_params = None
 
+        # Now all data is numerical (strings were converted in fit())
         if self.knn_metric == 'minkowski':
             metric = 'minkowski'
         elif self.knn_metric == 'mahalanobis':
@@ -645,6 +733,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             raise ValueError('"knn_metric" should be one of the following '
                              '["minkowski", "mahalanobis"]')
 
+        # All data is numerical now, so standard KNN setup
         if self.knn_classifier is None or self.knn_classifier in ['knn',
                                                                   'sklearn']:
             knn_class = functools.partial(KNeighborsClassifier,
@@ -703,7 +792,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         Parameters
         ----------
         X : array of shape (n_samples, n_features)
-            The test examples.
+            The test examples (now always numerical after conversion).
 
         Returns
         -------
@@ -714,8 +803,15 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         predictions = np.zeros((X.shape[0], self.n_classifiers_),
                                dtype=np.intp)
 
+        # All data is now numerical after conversion in fit()
         for index, clf in enumerate(self.pool_classifiers_):
-            labels = clf.predict(X[:, self.estimator_features_[index]])
+            # Handle both original string data (now vectorized) and numerical data
+            if hasattr(self, '_is_original_string_data') and self._is_original_string_data:
+                # For originally string data, pass full vectorized features to text classifiers
+                labels = clf.predict(X)
+            else:
+                # For numerical data, slice features as before
+                labels = clf.predict(X[:, self.estimator_features_[index]])
             predictions[:, index] = self._encode_base_labels(labels)
         return predictions
 
@@ -726,7 +822,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         Parameters
         ----------
         X : array of shape (n_samples, n_features)
-            The test examples.
+            The test examples (now always numerical after conversion).
 
         Returns
         -------
@@ -737,9 +833,16 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         probas = np.zeros(
             (X.shape[0], self.n_classifiers_, self.n_classes_))
 
+        # All data is now numerical after conversion in fit()
         for index, clf in enumerate(self.pool_classifiers_):
-            probas[:, index] = clf.predict_proba(
-                X[:, self.estimator_features_[index]])
+            # Handle both original string data (now vectorized) and numerical data
+            if hasattr(self, '_is_original_string_data') and self._is_original_string_data:
+                # For originally string data, pass full vectorized features to text classifiers  
+                probas[:, index] = clf.predict_proba(X)
+            else:
+                # For numerical data, slice features as before
+                probas[:, index] = clf.predict_proba(
+                    X[:, self.estimator_features_[index]])
         return probas
 
     @staticmethod
@@ -835,3 +938,24 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         for clf in self.pool_classifiers:
             check_is_fitted(clf, "classes_")
+
+    def _convert_strings_to_vectors(self, X):
+        """Convert string data to numerical vectors using SBERT.
+        
+        Parameters
+        ----------
+        X : array of strings
+            The input string data
+            
+        Returns
+        -------
+        X_vectorized : array of shape (n_samples, n_features)
+            Vectorized numerical representation fo the strings
+        """
+        X = np.array(X, dtype=object) if not isinstance(X, np.ndarray) else X
+        
+        from src.vectorizer.vectorizers import SBertEmbedder
+        self._string_vectorizer = SBertEmbedder()
+        X_vectorized = np.array([self._string_vectorizer.vectorize(text) for text in X])
+            
+        return X_vectorized

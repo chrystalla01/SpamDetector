@@ -19,7 +19,6 @@ dependencies:
   - loguru # Logging
   - sentencepiece
   - pip
-  - sentencepiece
   - pip:
       - sentence-transformers
       - transformers
@@ -29,4 +28,4 @@ dependencies:
       - vectors
       - skope-rules
       - imodels # For rulefit rulebased model
-      - xboost==3.0.2
+      - xgboost==3.0.2
