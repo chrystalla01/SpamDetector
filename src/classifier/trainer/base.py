@@ -59,10 +59,10 @@ class AbstractPipeline(ABC):
         Log().info(f"Final test score: {self.classifier.score(getattr(self, 'X_test'), getattr(self, 'y_test'))} with params : {self.classifier.get_params()}", self)
         
         # Predict on all and save performance into db
-        timer = Timer()
-        timer.start("Predict on all")
-        self._predict_on_all()
-        timer.stop()
+        #timer = Timer()
+        #timer.start("Predict on all")
+        #self._predict_on_all()
+        #timer.stop()
         
         # Pickle classifier and exit
         self.classifier.save()
