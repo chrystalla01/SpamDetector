@@ -18,6 +18,7 @@ dependencies:
   - pytest
   - loguru # Logging
   - pip
+  - sentencepiece
   - pip:
       - sentence-transformers
       - transformers
