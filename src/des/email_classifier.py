@@ -166,11 +166,9 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     # Normal DES classification
     # Load and prepare classifiers
     classifiers = load_classifiers()
-    #fitted_classifiers = []
-    #for name, clf in classifiers.items():
-    #    if not clf.__sklearn_is_fitted__():
-    #        clf.fit(X_train, y_train)
-    #    fitted_classifiers.append(clf)
+    fitted_classifiers = []
+    for name, clf in classifiers.items():
+        fitted_classifiers.append(clf)
     
     if len(fitted_classifiers) < 2:
         raise ValueError(f"Need at least 2 classifiers for DES but only have {len(fitted_classifiers)}")
