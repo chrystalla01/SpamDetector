@@ -90,6 +90,20 @@ class DataSplitDatabaseConnection(AbstractSingleton["DataSplitDatabaseConnection
 
     def get_outlier_vectors_labels(self):
         return self._get_vectors_labels_from_table("outlier_set")
+    
+    def _get_oneclass_vectors_labels_from_table(self) -> Tuple[NDArray[np.float32], NDArray[np.int32]]:
+        rows = self.cursor.execute(
+            f"""
+            SELECT e.embedding, e.label
+            FROM email_embeddings e
+            JOIN classifier_pool_set s ON e.id = s.embedding_id
+            WHERE e.label=0
+            ORDER BY e.id
+            """
+        ).fetchall()
+        vectors = np.asarray([json.loads(r[0]) for r in rows], dtype=np.float32)
+        labels = np.asarray([r[1] for r in rows], dtype=np.int32)
+        return vectors, labels
 
     # ────────────── public getters (sparse count vectors) ──────────────────
     def get_global_test_count_vectors_labels(self):

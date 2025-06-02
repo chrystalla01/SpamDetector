@@ -34,9 +34,6 @@ class OneClassSVM(AbstractClassifier):
         X_scaled = self.scaler.transform(X)
         return self.model_.predict(X_scaled)
     
-    def set_data_type(self, data_type: str) -> None:
-        self.data_type = data_type
-    
     def _predict_proba(self, X: NDArray[Any]) -> NDArray[float64]:
         X_scaled = self.scaler.transform(X)
         decision_scores = self.model_.decision_function(X_scaled)
@@ -66,9 +63,6 @@ class OneClassSVM(AbstractClassifier):
         return self
 
     def _set_params(self, **params) -> Self:
-        for key, value in params.items():
-            setattr(self, key, value)
-    
         if hasattr(self, "model_"):
                 model_params = {k: v for k, v in params.items() if k in self.model_.get_params()}
                 if model_params:
@@ -82,18 +76,18 @@ class OneClassSVM(AbstractClassifier):
 
     def score(self, X: NDArray[Any], y: NDArray[Any]) -> float:
         preds = (self._predict(X) == 1).astype(int)
-        return float(f1_score(y, preds))
+        return float(accuracy_score(y, preds))
 
 
     # Public wrapper methods if not provided by the abstract base:
-    def fit(self, X: NDArray[Any], y: NDArray[Any] = None) -> "OneClassSVMClassifier":
+    def fit(self, X: NDArray[Any], y: NDArray[Any] | None = None) -> Self:
         """Public fit that uses the internal _fit_train method."""
         self._fit_init()
         return self._fit_train(X, y)
 
 if __name__ == "__main__":
     # Import here to avoid circular imports
-    from src.classifier.trainer.pipeline import SbertTrainerPipeline
+    from src.classifier.trainer.pipeline import OneClassSbertTrainerPipeline
     from skopt.space import Real, Categorical, Integer
 
     hyperparameter_space = [
@@ -111,4 +105,4 @@ if __name__ == "__main__":
 
     classifier = OneClassSVM(kernel='rbf', gamma='scale', nu=0.5, tol=1e-4)
 
-    SbertTrainerPipeline(classifier=classifier).train()
+    OneClassSbertTrainerPipeline(classifier=classifier).train()

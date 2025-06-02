@@ -10,6 +10,7 @@ from sklearn.model_selection import StratifiedKFold, train_test_split
 import skopt
 
 
+from src.database.metaclassifier_features_db_connection import MetaclassifierFeaturesDatabaseConnection
 from src.classifier.base import AbstractClassifier
 from src.classifier.classifier_manager import ClassifierManager
 from src.database.data_split_database_connection import DataSplitDatabaseConnection
@@ -59,10 +60,10 @@ class AbstractPipeline(ABC):
         Log().info(f"Final test score: {self.classifier.score(getattr(self, 'X_test'), getattr(self, 'y_test'))} with params : {self.classifier.get_params()}", self)
         
         # Predict on all and save performance into db
-        #timer = Timer()
-        #timer.start("Predict on all")
-        #self._predict_on_all()
-        #timer.stop()
+        timer = Timer()
+        timer.start("Predict on all")
+        self._predict_on_all()
+        timer.stop()
         
         # Pickle classifier and exit
         self.classifier.save()
@@ -98,6 +99,7 @@ class AbstractDataLoader(ABC):
     
     def __init__(self) -> None:
         self._data_db = DataSplitDatabaseConnection()
+        self._metavoter_db = MetaclassifierFeaturesDatabaseConnection()
         super().__init__()
         
     @abstractmethod
@@ -134,6 +136,32 @@ class MetavoterDataMixin(AbstractDataLoader):
         timer = Timer()
         timer.start("Data loading")
         self.X_all, self.y_all = self._metavoter_db.get_all_feature_vectors_labels()
+        self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
+        
+        # Convert to dense numpy arrays
+        self.X_all = np.asarray(self.X_all)
+        self.X_train = np.asarray(self.X_train)
+        self.X_test = np.asarray(self.X_test)
+        
+        self.y_all = np.asarray(self.y_all)
+        self.y_train = np.asarray(self.y_train)
+        self.y_test = np.asarray(self.y_test)
+        
+        gc.collect()
+        
+        timer.stop()
+        
+class SbertVectorOneClassDataMixin(AbstractDataLoader):
+    
+    def __init__(self) -> None:
+        self.pipeline_data_type_ = "SBERTVector"
+        super().__init__()
+        
+    def _load_data(self):
+        Log().info("Loading data...", self)
+        timer = Timer()  
+        timer.start("Data loading")
+        self.X_all, self.y_all = self._data_db._get_oneclass_vectors_labels_from_table()
         self.X_train, self.X_test, self.y_train, self.y_test = self._train_test_split(self.X_all, self.y_all)
         
         # Convert to dense numpy arrays

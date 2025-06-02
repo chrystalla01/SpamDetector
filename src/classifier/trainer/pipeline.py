@@ -3,7 +3,7 @@ from typing import Any, Dict, List
 import numpy as np
 from scipy.optimize import OptimizeResult
 from sklearn.model_selection import GridSearchCV
-from src.classifier.trainer.base import AbstractPipeline, CountVectorDataMixin, MetavoterDataMixin, OptimizerPipelineMixin, SbertVectorDataMixin, TextDataMixin, skopt_space_to_param_grid
+from src.classifier.trainer.base import AbstractPipeline, CountVectorDataMixin, MetavoterDataMixin, OptimizerPipelineMixin, SbertVectorDataMixin, SbertVectorOneClassDataMixin, TextDataMixin, skopt_space_to_param_grid
 from src.classifier.base import AbstractClassifier
 
 from src.util.debug import Log, Timer
@@ -190,6 +190,11 @@ class MetavoterOptimizerlessPipeline(_AbstractOptimizerlessPipeline, MetavoterDa
         
 
 class TextTrainerPipeline(_AbstractOptimizerlessPipeline, TextDataMixin):
+    
+    def __init__(self, classifier: AbstractClassifier[Any]) -> None:
+        super().__init__(classifier)
+        
+class OneClassSbertTrainerPipeline(_AbstractOptimizerlessPipeline, SbertVectorOneClassDataMixin):
     
     def __init__(self, classifier: AbstractClassifier[Any]) -> None:
         super().__init__(classifier)

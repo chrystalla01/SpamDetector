@@ -146,10 +146,10 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
 
             self._serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
             self._performance_database_path = data_dir
-            #self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
-            #    self._performance_database_path,
-            #    self.__class__.__name__ + "_perf"
-            #)
+            self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
+                self._performance_database_path,
+                self.__class__.__name__ + "_perf"
+            )
         else:
             raise ValueError(f"Module file not found for the class: {self.__class__.__name__}")
     

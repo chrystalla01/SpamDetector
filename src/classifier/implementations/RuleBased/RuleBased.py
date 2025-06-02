@@ -90,7 +90,6 @@ class RuleBased(AbstractClassifier):
         self.model_.feature_names = CountVectorizer().get_feature_names()
     
     def _fit_train(self, X, y) -> Self:
-        X = self.preprocess_input(X)
         self.model_.fit(X, y)
         return self
 
@@ -111,11 +110,6 @@ class RuleBased(AbstractClassifier):
     
     def _get_state_hook(self, state) -> None:
         pass
-
-    def set_data_type(self, data_type: str):
-        if data_type not in {"count", "sbert", "raw"}:
-            raise ValueError(f"{self.__class__.__name__} does not support data type {data_type}")
-        self.data_type_ = data_type
 
     
     #def get_rules(self) -> List[str]:
@@ -139,7 +133,7 @@ if __name__ == "__main__":
         Integer(30, 5000, prior='log-uniform', name='max_rules')
     ]
     
-    classifier = RuleBased()
+    classifier = RuleBased(n_estimators=30, max_rules=1000, tree_size=30)
     CountTrainerPipeline(classifier=classifier).train()
     
 

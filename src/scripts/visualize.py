@@ -144,7 +144,6 @@ def sbert_classifier_region_of_competence():
         'MLP' : MLP().load(),
         'SVM' : SVM().load(),
         'RandomForest' : RandomForest().load(),
-        #'OneClassSVM' : OneClassSVM().load(),
         'ExtraTrees' : ExtraTrees().load()
     }
 
@@ -206,6 +205,6 @@ def sbert_classifier_region_of_competence():
 if __name__ == "__main__":
     #tsne_sbert()
     #class_split_per_feature_metavoter()
-    #sbert_classifier_region_of_competence()
-    pca_metavoter()
-    tsne_metavoter()
+    sbert_classifier_region_of_competence()
+    #pca_metavoter()
+    #tsne_metavoter()
