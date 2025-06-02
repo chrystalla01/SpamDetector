@@ -1,6 +1,13 @@
 from typing import Any, Dict, Self
+from typing import Any, Dict, Self
 import numpy as np
 from numpy.typing import NDArray
+import re
+import math
+from collections import Counter
+from urllib.parse import urlparse
+from email import message_from_string
+from email.policy import default
 import re
 import math
 from collections import Counter
@@ -54,9 +61,12 @@ class RuleBasedLinkClassifier(AbstractClassifier):
         self.threshold = threshold
 
     def _fit_init(self) -> None:
+        self.fitted_ = False 
         pass
 
     def _fit_train(self, X, y) -> Self:
+        self.fitted_ = True
+        self.model_ = True
         return self
 
     def _predict(self, X: NDArray[Any]) -> NDArray[np.int_]:

@@ -3,6 +3,7 @@ from typing import Any, Dict, Self
 from numpy import float64, int_
 from numpy.typing import NDArray
 from sklearn.naive_bayes import GaussianNB
+from src.classifier.trainer.base import SbertVectorDataMixin
 from src.classifier.base import AbstractClassifier
 from skopt.space import Real, Categorical
 from typing import Any, Dict, Self
@@ -28,17 +29,18 @@ class NaiveBayes(AbstractClassifier):
     def _set_params(self: Any, **params) -> Any:
         # If model has been initialized (since thats what you're setting the params for)
         if getattr(self, "model_", None) is not None:
-            self.model_.set_params(**params) # Set wrapped model hyperparams 
+            self.model_.set_params(**params) # Set wrapped model hyperparams
+        
         return self
     
     def _fit_train(self, X, y) -> Self:
         self.model_.fit(X, y)
         return self
     
-    def score(self, X: NDArray[Any], y: NDArray[Any]) -> float:  
+    def score(self, X: NDArray[Any], y: NDArray[Any]) -> float:
         return float(self.model_.score(X, y)) # Return accuracy
     
-    def _optimizer(self, hyperparameters : dict[str, Any]) -> float | None:
+    def _optimizer(self, hyperparameters: dict[str, Any]) -> float | None:
         return None
 
 if __name__ == "__main__":
@@ -47,8 +49,8 @@ if __name__ == "__main__":
 
     hyperparameter_space = [
         Real(1e-11, 1e-7, prior='log-uniform', name='var_smoothing'),
-        Categorical([None, (0.5, 0.5)], name='priors') 
-        ]
+        Categorical([None, (0.5, 0.5)], name='priors')
+    ]
     
     classifier = NaiveBayes(var_smoothing=1e-11, priors=None)
     

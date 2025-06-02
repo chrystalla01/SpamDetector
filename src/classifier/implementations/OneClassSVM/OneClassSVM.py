@@ -12,6 +12,7 @@ from sklearn.svm import OneClassSVM as OneClassSVM_sk
 from sklearn.metrics import f1_score
 from src.classifier.base import AbstractClassifier
 from sklearn.metrics import accuracy_score
+from sklearn.metrics import accuracy_score
 
 class OneClassSVM(AbstractClassifier):
     def __init__(self, kernel='rbf', degree=3,gamma='scale', 

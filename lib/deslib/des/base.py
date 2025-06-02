@@ -10,6 +10,8 @@ from deslib.util.aggregation import (aggregate_proba_ensemble_weighted,
                                      get_weighted_votes)
 from src.util.debug import Log
 
+from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
+
 
 class BaseDES(BaseDS):
     """Base class for a Dynamic Ensemble Selection (DES).

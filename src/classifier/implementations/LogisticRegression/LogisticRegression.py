@@ -48,13 +48,13 @@ if __name__ == "__main__":
     
     # Set Hyperparameter space 
     hyperparameter_space = [
-            Categorical(['l2', 'l1'], name='penalty'),   
-            Real(37, 50, prior='log-uniform', name='C'),
-            Categorical(['liblinear', 'newton-cholesky'], name='solver'),
-            Integer(4000, 7000, prior='log-uniform', name='max_iter')
-        ]
+        Categorical(['l2', 'l1'], name='penalty'),
+        Real(37, 50, prior='log-uniform', name='C'),
+        Categorical(['liblinear', 'newton-cholesky'], name='solver'),
+        Integer(4000, 7000, prior='log-uniform', name='max_iter')
+    ]
+
     
-    # Pass hyperparam space and any classifier specific params
     classifier = LogisticRegression(random_state=99)
     
     # Call trainer

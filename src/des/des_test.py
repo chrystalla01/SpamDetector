@@ -1,26 +1,32 @@
+import sys
 from src.des.email_classifier import classify_email
+import os
+import threadpoolctl
+threadpoolctl.threadpool_limits(limits=1)
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '0'  # show all TF logs
 
-email_input = """Subject: URGENT: You’ve Been Selected! Claim Your Reward Now 🚨
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
-Dear User,
+file1 = open("src/des/fake_spam_email.txt", "r+")
+email_input = file1.read()
 
-Congratulations! You’ve been selected to receive $10,000 in Bitcoin as part of our exclusive loyalty giveaway.
+import threadpoolctl, pprint
+pprint.pp(threadpoolctl.threadpool_info())
 
-To claim your reward, simply send a small verification payment of 0.01 BTC to the address below:
+try:
+   #print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
+   result = classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')
+   print("[DEBUG] classify_email returned:", result)
 
-1A2b3C4d5E6f7G8h9I0jKLmnopQRstuVW
+except Exception as e:
+    print("[ERROR] Exception caught:", e)
+    import traceback
+    traceback.print_exc()
+    sys.exit(1)
 
-This is a limited-time offer and will expire in 24 hours. Don’t miss this once-in-a-lifetime opportunity!
-
-✅ Verified
-🌐 Secure
-💸 Instant Rewards
-
-Click here to confirm your transaction and unlock your prize!
-
-Sincerely,
-Crypto Bonus Team
-support@bitcoinpromo.biz
-"""
-
-print(classify_email(email_input, k=3, voting_mechanism='hard', knora_version='u'))
+#print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
+# CORRECT OUTPUT
+#print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-e')) 
+# CORRECT OUTPUT
+#print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-u'))
+# CORRECT OUTPUT
