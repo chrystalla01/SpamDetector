@@ -10,7 +10,7 @@ from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.utils.validation import check_X_y, check_array, check_is_fitted
 from sklearn.utils.multiclass import unique_labels
 from src.database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
-from typing import Any, Dict, List, Self, TypeVar, Generic
+from typing import Any, Dict, List, Self, Tuple, TypeVar, Generic
 
 from src.util.debug import Log
 
@@ -146,6 +146,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
 
             self._serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
             self._performance_database_path = data_dir
+            #Log().debug(f"Perf. db path : {self._performance_database_path}")
             self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
                 self._performance_database_path,
                 self.__class__.__name__ + "_perf"
@@ -158,9 +159,29 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         Log().info(f"Current attributes : {self.__dict__}", self)
 
     def load(self) -> T:
-        self._init_db_connection()
-        with open(self._serialized_file_path, 'rb') as f:
+        module_file = sys.modules[self.__class__.__module__].__file__
+        if module_file is None:
+            raise ValueError(f"Module file not found for the class: {self.__class__.__name__}")
+
+        module_abs_dir = os.path.dirname(os.path.abspath(module_file))
+        data_dir = os.path.join(module_abs_dir, "data")
+        os.makedirs(data_dir, exist_ok=True)
+
+        serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
+
+        with open(serialized_file_path, 'rb') as f:
             classifier_instance = cloudpickle.load(f)
+
+        # Reset paths based on current location, not old paths from pickle file
+        classifier_instance._serialized_file_path = serialized_file_path
+        classifier_instance._performance_database_path = data_dir
+        classifier_instance.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
+            data_dir,
+            self.__class__.__name__ + "_perf"
+        )
+        
+        Log().info(f"Loaded .pkl file from : {data_dir}")
+
         return classifier_instance
     
     def save(self) -> bool:
@@ -171,7 +192,6 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
             
     def add_prediction_info(self, predicted_label : bool, actual_label : bool) -> None:
         self._init_db_connection()
-            
         self.performance_database_connection_.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
         
     def clear_previous_prediction_info(self) -> None:
@@ -180,12 +200,10 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
 
     def __getstate__(self):
         state = self.__dict__.copy()
-        # Remove non-pickleable objects from the state dictionary.
-        if 'performance_database_connection_' in state:
-            del state['performance_database_connection_']
-
+        state.pop('_performance_database_path', None)
+        state.pop('_serialized_file_path', None)
+        state.pop('performance_database_connection_', None)
         self._get_state_hook(state)
-        
         return state
     
     def _get_state_hook(self, state) -> None:
@@ -223,8 +241,8 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
             Log().warning(f"No accepted data type defined for [{self.__class__.__name__}], has it been trained?")
             return ""
 
-    def get_prediction_tuples(self) -> List[Any]:
-        self._init_db_connection()
+    def get_prediction_tuples(self) -> Tuple[list[int], list[int]]:
+        #self._init_db_connection()
         return self.performance_database_connection_.get_datapointID_and_prediction()
     
     def preprocess_input(self, x: Any) -> Any:

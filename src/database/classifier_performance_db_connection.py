@@ -1,7 +1,7 @@
 
 import os
 import sqlite3
-from typing import Any, List
+from typing import Any, List, Tuple
 
 
 class ClassifierPerformanceDatabaseConnection():
@@ -39,8 +39,13 @@ class ClassifierPerformanceDatabaseConnection():
         self.connection.commit()
         self.create_table() # Recreate table
 
-    def get_datapointID_and_prediction(self) -> List[Any]:
-        self.cursor.execute("SELECT datapoint_id, predicted_label FROM predictions")
-        return self.cursor.fetchall()
+    def get_datapointID_and_prediction(self) -> Tuple[list[int], list[int]]:
+        self.cursor.execute("SELECT datapoint_id, predicted_correctly FROM trained_classifier_performance")
+        result = self.cursor.fetchall()
+        
+        idref = [int(row[0]) for row in result]
+        pred = [int(row[1]) for row in result]
+        
+        return idref, pred
         
         

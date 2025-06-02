@@ -7,6 +7,7 @@ from typing import Any, List
 import numpy as np
 from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.model_selection import train_test_split
+
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from src.classifier.implementations.MetaClassifier.MetaClassifier import MetaClassifier
 from src.database.metaclassifier_features_db_connection import MetaclassifierFeaturesDatabaseConnection
@@ -129,11 +130,16 @@ def sbert_classifier_region_of_competence():
     from src.classifier.implementations.XGBoost.XGBoost import XGBoost
     from src.classifier.implementations.SVM.SVM import SVM
     from src.classifier.implementations.RandomForest.RandomForest import RandomForest
-    from src.classifier.implementations.OneClassSVM.OneClassSVM import OneClassSVM
+    #from src.classifier.implementations.OneClassSVM.OneClassSVM import OneClassSVM
+    from src.classifier.implementations.BERT.BERT import BertClassifier
+    #from src.classifier.implementations.LSTM.LSTM import LSTMClassifier
+    from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import RuleBasedLinkClassifier
+    from src.classifier.implementations.RuleBased.RuleBased import RuleBased
     from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
+    from src.database.data_split_database_connection import DataSplitDatabaseConnection
 
     Log().info("Loading data...")
-    X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bound=1, upper_bound=45000)
+    X, y = DataSplitDatabaseConnection().get_classifier_pool_vectors_labels()
 
     classifiers = {
         'LogisticRegression': LogisticRegression().load(),
@@ -145,17 +151,20 @@ def sbert_classifier_region_of_competence():
         'SVM' : SVM().load(),
         'RandomForest' : RandomForest().load(),
         'ExtraTrees' : ExtraTrees().load()
+        #'BERT' : BertClassifier().load(),
+        #'LSTM' : LSTMClassifier().load(),
+        #'RuleBased' : RuleBased().load(),
+        #'RuleBasedLink' : RuleBasedLinkClassifier().load()
     }
 
     classifier_correctness = {}
     correct_counts = np.zeros(len(X), dtype=int)
 
     for clf_name, clf in classifiers.items():
-        Log().info(f"Predicting on {clf_name}...")
-        y_pred = clf.predict(X)
-        correct = (y_pred == y).astype(int)  # 1 if correct, 0 if incorrect
+        Log().info(f"Gathering correctness on {clf_name}...")
+        idx, correct = clf.get_prediction_tuples()  
         classifier_correctness[clf_name] = correct
-        correct_counts += (y_pred == y)
+        correct_counts += (correct == 1)
 
     Log().info("Getting TSNE features....")
     tsne = TSNE(n_components=2, random_state=42, perplexity=30)
@@ -173,8 +182,8 @@ def sbert_classifier_region_of_competence():
             alpha=0.6
         )
         plt.title(f'Competence Region for {clf_name}')
-        plt.xlabel('t-SNE x')
-        plt.ylabel('t-SNE y')
+        plt.xlabel('x')
+        plt.ylabel('y')
         plt.legend(title='Prediction Correctness', labels=['Correct', 'Incorrect'])
         plt.grid(True)
         plt.tight_layout()
@@ -187,7 +196,7 @@ def sbert_classifier_region_of_competence():
     scatter = plt.scatter(
         X_tsne[:, 0], X_tsne[:, 1],
         c=correct_counts,
-        cmap="rocket",
+        cmap="blues",
         s=10,
         alpha=0.8
     )
@@ -195,9 +204,9 @@ def sbert_classifier_region_of_competence():
     cbar = plt.colorbar(scatter)
     cbar.set_label('Number of classifiers correct')
 
-    plt.title('Classifier Agreement Heatmap (t-SNE space)')
-    plt.xlabel('t-SNE x')
-    plt.ylabel('t-SNE y')
+    plt.title('Classifier Correctness Heatmap (t-SNE space)')
+    plt.xlabel('x')
+    plt.ylabel('y')
     plt.grid(True)
     plt.tight_layout()
     plt.show()

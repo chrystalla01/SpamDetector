@@ -67,10 +67,9 @@ class SVM(AbstractClassifier):
         return self
 
     def _optimizer(self, hyperparameters: Dict[str, Any]) -> float | None:
+        return None
+    
     def _set_params(self, **params) -> Self:
-        for key, value in params.items():
-            setattr(self, key, value)
-
         if hasattr(self, "model_"):
             model_params = {k: v for k, v in params.items() if k in self.model_.get_params()}
             if model_params:
