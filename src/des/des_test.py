@@ -25,13 +25,13 @@ pprint.pp(threadpoolctl.threadpool_info())
 #     traceback.print_exc()
 #     sys.exit(1)
 
-print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
+#print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
 #CORRECT OUTPUT
 print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-e')) 
 #CORRECT OUTPUT
-print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-u'))
+#print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-u'))
 #CORRECT OUTPUT
-print(classify_email(email_input, k=3, voting_mechanism='soft', des_version='knora-bi'))
+#print(classify_email(email_input, k=3, voting_mechanism='hard', des_version='knora-bi'))
 #CORRECT OUTPUT
 
 

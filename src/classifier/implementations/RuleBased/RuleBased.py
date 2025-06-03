@@ -3,7 +3,8 @@ import numpy as np
 from numpy import dtype, float64, int_
 from numpy.typing import NDArray
 from scipy import sparse
-from sklearn.base import check_X_y, check_array, check_is_fitted
+#from sklearn.base import check_X_y, check_array, check_is_fitted
+from sklearn.utils.validation import check_X_y, check_array, check_is_fitted
 from sklearn.utils.multiclass import unique_labels
 from sklearn.metrics import accuracy_score
 

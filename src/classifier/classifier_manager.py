@@ -41,9 +41,9 @@ class ClassifierManager(AbstractSingleton):
             return
 
         for classifier_name in os.listdir(base_path):
-            if classifier_name == "OneClassSVM":
+            if classifier_name == "BERT":
                 continue
-            elif classifier_name =="SVM":
+            elif classifier_name =="BERTClassifier":
                 continue;
             # elif classifier_name == "LinkSourceAnalyzer":
             #     continue
@@ -68,9 +68,13 @@ class ClassifierManager(AbstractSingleton):
 
         try:
             module : ModuleType = importlib.import_module(self.classifier_paths[name])
-            # Special case for LSTM
+            # Special case for LSTM + BERT
             if name == "LSTM":
                 class_name = "LSTMClassifier"
+            elif name == "BERT":
+                class_name = "BertClassifier"
+            elif name =="LinkSourceAnalyzer":
+                class_name = "RuleBasedLinkClassifier"
             else:
                 class_name = name
 

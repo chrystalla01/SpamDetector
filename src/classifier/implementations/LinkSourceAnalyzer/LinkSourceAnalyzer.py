@@ -77,7 +77,11 @@ class RuleBasedLinkClassifier(AbstractClassifier):
             [1.0 - score, score] for score in (self._score_email(email) for email in X)
         ], dtype=np.float64)
 
-    def _score_email(self, raw_email: str) -> float:
+    def _score_email(self, raw_email: Any) -> float:
+        if isinstance(raw_email, np.ndarray):
+            raw_email = str(raw_email.flatten()[0])
+        elif not isinstance(raw_email, str):
+            raw_email = str(raw_email)
         try:
             msg = message_from_string(raw_email, policy=default)
             headers = dict(msg.items())
