@@ -8,6 +8,7 @@ import warnings
 
 import numpy as np
 from sklearn.naive_bayes import MultinomialNB
+from sklearn.neighbors import KNeighborsClassifier
 
 from deslib.des.base import BaseDES
 
@@ -155,7 +156,7 @@ class METADES(BaseDES):
                  DFP=False, with_IH=False, safe_k=None, IH_rate=0.30,
                  random_state=None, knn_classifier='knn', knne=False,
                  knn_metric='minkowski', DSEL_perc=0.5, n_jobs=-1,
-                 voting='hard'):
+                 voting='hard', knn_options=None):
 
         super(METADES, self).__init__(pool_classifiers=pool_classifiers,
                                       k=k,
@@ -171,7 +172,8 @@ class METADES(BaseDES):
                                       knne=knne,
                                       DSEL_perc=DSEL_perc,
                                       n_jobs=n_jobs,
-                                      voting=voting)
+                                      voting=voting,
+                                      knn_options=knn_options)
         if pool_classifiers is None:
             pool_classifiers = []
         elif pool_classifiers is ...:  # Check for ellipsis
@@ -255,14 +257,25 @@ class METADES(BaseDES):
                class labels of each sample in X_op.
 
         """
-        self.op_knn_ = self.knn_class_(self.Kp_)
-        # guarantees that minkowski metric is used in this case. It is a
-        # requirement for dealing with the decision space.
-        self.op_knn_.metric = 'minkowski'
-        self.op_knn_.metric_params = None
+        # self.op_knn_ = self.knn_class_(self.Kp_)
+        # # guarantees that minkowski metric is used in this case. It is a
+        # # requirement for dealing with the decision space.
+        # self.op_knn_.metric = 'minkowski'
+        # self.op_knn_.metric_params = None
+
+        # if self.n_classes_ == 2:
+        #     # Get only the scores for one class since they are complementary
+        #     X_temp = X_op[:, ::2]
+        #     self.op_knn_.fit(X_temp, y_op)
+        # else:
+        #     self.op_knn_.fit(X_op, y_op)
+
+        #Switched from the previous implementation because a FAISS-based KNN
+        # s not compatible with the data type passed to it during META-DES training.
+        self.op_knn_ = KNeighborsClassifier(n_neighbors=self.Kp_)
 
         if self.n_classes_ == 2:
-            # Get only the scores for one class since they are complementary
+            # Use only one class since scores are complementary
             X_temp = X_op[:, ::2]
             self.op_knn_.fit(X_temp, y_op)
         else:
@@ -435,7 +448,8 @@ class METADES(BaseDES):
                                               self.n_classifiers_ *
                                               self.n_classes_))
 
-        dists, idx = self.op_knn_.kneighbors(query_op, n_neighbors=kp,
+        max_kp = min(kp, self.op_knn_._fit_X.shape[0]) if hasattr(self.op_knn_, "_fit_X") else kp
+        dists, idx = self.op_knn_.kneighbors(query_op, n_neighbors=max_kp,
                                              return_distance=True)
         return dists, idx
 

@@ -4,8 +4,29 @@ from deslib.des.base import BaseDES
 class KNORABI(BaseDES):
     """KNORA-BI: K-Nearest Oracles Borderline-Imbalanced."""
 
-    def __init__(self, pool_classifiers=None, k=7, class_min=None):
-        super().__init__(pool_classifiers=pool_classifiers, k=k)
+    def __init__(self, pool_classifiers=None, k=7, DFP=False, with_IH=False,
+             safe_k=None, IH_rate=0.30, random_state=None,
+             knn_classifier='knn', knn_metric='minkowski', knne=False,
+             DSEL_perc=0.5, n_jobs=-1, mode="hybrid", voting='hard', metavoter=None, knn_options=None,
+             class_min=None):
+        super().__init__(
+            pool_classifiers=pool_classifiers,
+            k=k,
+            DFP=DFP,
+            with_IH=with_IH,
+            safe_k=safe_k,
+            IH_rate=IH_rate,
+            random_state=random_state,
+            knn_classifier=knn_classifier,
+            knn_metric=knn_metric,
+            knne=knne,
+            mode=mode,
+            DSEL_perc=DSEL_perc,
+            n_jobs=n_jobs,
+            voting=voting,
+            metavoter=metavoter,
+            knn_options=knn_options
+        )
         self.class_min = class_min
 
     def estimate_competence(self, competence_region, distances=None, predictions=None):

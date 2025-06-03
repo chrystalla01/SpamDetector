@@ -143,6 +143,9 @@ class FaissKNNClassifier:
         check_is_fitted(self, 'index_')
 
         X = np.atleast_2d(X).astype(np.float32)
+        #DEBUGGING!
+        print("DEBUG: Query shape:", X.shape)
+        print("DEBUG: FAISS index dimension:", self.index_.d)
         dist, idx = self.index_.search(X, n_neighbors)
         if return_distance:
             return dist, idx

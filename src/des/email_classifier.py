@@ -11,6 +11,7 @@ import numpy as np
 import gdown 
 from lib.deslib.des.knora_e import KNORAE
 from lib.deslib.des.knora_u import KNORAU
+from lib.deslib.des.knora_bi import KNORABI
 from lib.deslib.des.meta_des import METADES
 from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
 from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
@@ -21,11 +22,13 @@ from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
 from src.util.debug import Log
 from src.des.anomaly_detector import AnomalyDetector
 
-#Google Drive file IDs for KNORA indices only
+#Google Drive file IDs 
 FAISS_INDICES = {
     'e_2': '1WgTfKr_dMakXPIuXxNle4BGGrsnZ5vqz',
     'brute_2': '19zuPp1ymwqF8NcdhDBCqv9c8LnXuxuQ6',
-    'metades_5': '1IDTSlEL4P_jTnPPAwtSnc6UoMegmKM55'
+    'metades_5': '12yzlwoZcs9t8nstMWKF24Izw54x2MVBU',
+    'bi_3': '1jQpvE8ZPX7cdZMr5EZ93cx8u7lmB3Ie2'
+
 }   
 
 def load_training_data():
@@ -73,6 +76,8 @@ def download_faiss_index(des_version, k):
     # Ensure format is correct
     version_key = des_version.replace('knora-', '')
     index_key = f"{version_key}_{k}"
+
+
     index_path = os.path.join(index_dir, f'email_classifier_{des_version}_{k}.index')
     
     # Download from gdrive if needed
@@ -96,8 +101,7 @@ def download_faiss_index(des_version, k):
     
     return index_path
 
-# TODO: change the threshold to whatever works best
-def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version='knora-e', use_anomaly_detection=False, distance_threshold=1.0):
+def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version='knora-e', use_anomaly_detection=False, distance_threshold=0.5):
     """
     Classify an email as spam or ham using Dynamic Ensemble Selection with FAISS for the nearest neighbors
     
@@ -134,9 +138,7 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     index_path = download_faiss_index(des_version, k)
     
     # Check for anomaly and use BERT if needed
-    anomaly_detector = AnomalyDetector()
-
-
+    anomaly_detector = None
     if use_anomaly_detection:
         try:
             anomaly_detector = AnomalyDetector(distance_threshold=distance_threshold)
@@ -168,7 +170,9 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     classifiers = load_classifiers()
     fitted_classifiers = []
     for name, clf in classifiers.items():
-        fitted_classifiers.append(clf)
+       if not clf.__sklearn_is_fitted__():
+           clf.fit(X_train, y_train)
+       fitted_classifiers.append(clf)
     
     if len(fitted_classifiers) < 2:
         raise ValueError(f"Need at least 2 classifiers for DES but only have {len(fitted_classifiers)}")
@@ -192,12 +196,20 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
             voting=voting_mechanism,
             knn_options={'index_file_path': index_path}
         )
+    elif des_version == 'knora-bi':
+        des_classifier = KNORABI(
+            pool_classifiers=fitted_classifiers,
+            k=k,
+            knn_classifier='faiss',
+            voting=voting_mechanism,
+            knn_options={'index_file_path': index_path}
+        )
     elif des_version == 'metades':
         des_classifier = METADES(
             pool_classifiers=fitted_classifiers,
             k=k,
             knn_classifier='faiss',
-            #knn_options={'index_file_path': index_path} if index_path else {},
+            knn_options={'index_file_path': index_path},
             meta_classifier=None,
             mode='selection'  
         )
@@ -217,3 +229,21 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
         label = 'spam'
     
     return label
+
+# if __name__ == "__main__":
+    
+#     # Load training data
+#     X_train, y_train = EmbeddingsDatabaseConnection().get_all_sbert_vectors_labels()
+
+   
+#     index_path = os.path.join('src/des/faiss_indices', 'email_classifier_knora-bi_3.index')
+
+ 
+#     knn = FaissKNNClassifier(
+#         n_neighbors=3,
+#         algorithm='brute',
+#         index_file_path=index_path
+#     )
+#     knn.fit(X_train, y_train)
+
+#     print(f"[INFO] FAISS index saved to: {index_path}")
