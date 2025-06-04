@@ -19,6 +19,7 @@ dependencies:
   - loguru # Logging
   - sentencepiece
   - pip
+  - psutil
   - pip:
       - sentence-transformers
       - transformers
