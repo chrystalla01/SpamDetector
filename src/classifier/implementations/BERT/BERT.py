@@ -13,18 +13,18 @@ from skopt.space import Integer, Categorical, Real
 from src.classifier.base import AbstractClassifier
 from src.util.debug import Log
 
+tf.config.threading.set_inter_op_parallelism_threads(0)
+tf.config.threading.set_intra_op_parallelism_threads(0)  
+
 class BertClassifier(AbstractClassifier):
-    """ALBERT-based classifier for spam detection.
-        
-    This classifier uses the ALBERT model for sequence classification.
-    """
+    """ALBERT-based classifier for spam detection."""
     
     def __init__(self, model_name: str = "albert-base-v2", num_labels: int = 2, 
-                 learning_rate: float = 2e-5, batch_size: int = 16, epochs: int = 3,
+                 learning_rate: float = 1e-4, batch_size: int = 16, epochs: int = 2,
                  max_length: int = 128, random_state: int | None = None,
                  predict_batch_size: int | None = None) -> None:
-        """Initialize the ALBERT classifier.
         
+        """
         Args:
             model_name: Name of the ALBERT model to use
             num_labels: Number of output labels
@@ -49,8 +49,7 @@ class BertClassifier(AbstractClassifier):
         self.classes_ = None
         
     def fit(self, X, y) -> Self:
-        """Override the fit method to handle text data properly.
-        
+        """
         Args:
             X: Training texts
             y: Training labels
@@ -72,8 +71,7 @@ class BertClassifier(AbstractClassifier):
         return self._fit_train(X, y)
     
     def predict(self, X) -> NDArray[int_]:
-        """Override to handle text data without check_array validation.
-        
+        """
         Args:
             X: Input texts
             
@@ -84,8 +82,7 @@ class BertClassifier(AbstractClassifier):
         return self._predict(X)
 
     def predict_proba(self, X) -> NDArray[float64]:
-        """Override to handle text data without check_array validation.
-        
+        """
         Args:
             X: Input texts
             
@@ -147,7 +144,6 @@ class BertClassifier(AbstractClassifier):
         """
         check_is_fitted(self, ['model_', 'tokenizer_', 'classes_'])
         
-        # Handle both single strings and arrays of strings
         if isinstance(X, str):
             X = [X]
         elif hasattr(X, 'tolist'):
@@ -155,7 +151,6 @@ class BertClassifier(AbstractClassifier):
         else:
             X = list(X)
         
-        # Create dataset for batched prediction
         dataset = tf.data.Dataset.from_tensor_slices(X)
         dataset = dataset.batch(self.predict_batch_size)
         
@@ -170,7 +165,6 @@ class BertClassifier(AbstractClassifier):
                 return_tensors="tf"
             )
             
-            # Get predictions for each batch
             outputs = self.model_(inputs)
             logits = outputs.logits
             probas = tf.nn.softmax(logits, axis=1).numpy()
@@ -185,30 +179,24 @@ class BertClassifier(AbstractClassifier):
             num_labels=self.num_labels
         )
         
+        # Optimizer with gradient clipping to prevent gradient explosion
         optimizer = tf.keras.optimizers.AdamW(
             learning_rate=self.learning_rate,
-            weight_decay=0.01
+            weight_decay=0.01,
+            clipnorm=1.0
         )
         loss = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
         self.model_.compile(optimizer=optimizer, loss=loss, metrics=['accuracy'])
 
     def _set_params(self, **params) -> Self:
-        """Set the parameters of this estimator.
-        
-        Args:
-            **params: Parameters to set
-            
-        Returns:
-            Self: The estimator instance
-        """
+
         for key, value in params.items():
             if hasattr(self, key):
                 setattr(self, key, value)
         
-        # If model is already initialized and critical parameters changed, reinitialize
         if getattr(self, "model_", None) is not None:
             if any(param in params for param in ['model_name', 'num_labels', 'learning_rate']):
-                self._fit_init()  # Reinitialize model with new parameters
+                self._fit_init()
         return self
 
     def _fit_train(self, X, y) -> Self:
@@ -240,22 +228,16 @@ class BertClassifier(AbstractClassifier):
         if self.random_state is not None:
             dataset = dataset.shuffle(len(X), seed=self.random_state, reshuffle_each_iteration=False)
         
-        train_size = int(0.8 * len(X))
+        train_dataset = dataset.batch(self.batch_size)
         
-        train_dataset = dataset.take(train_size).batch(self.batch_size)
-        val_dataset = dataset.skip(train_size).batch(self.batch_size)
-        
+        # Add stability callbacks that don't require validation data
         callbacks = [
-            tf.keras.callbacks.EarlyStopping(
-                patience=3,  # Increased from 1 to 3
-                restore_best_weights=True,
-                monitor='val_loss'
-            )
+            # Stop training if loss becomes NaN or inf
+            tf.keras.callbacks.TerminateOnNaN()
         ]
         
         self.model_.fit(
             train_dataset,
-            validation_data=val_dataset,
             epochs=self.epochs,
             callbacks=callbacks,
             verbose=1  # Add verbose output to see training progress
@@ -317,10 +299,10 @@ class BertClassifier(AbstractClassifier):
         if 'model_path_' in state and os.path.exists(state['model_path_']):
             self.model_ = TFAlbertForSequenceClassification.from_pretrained(state['model_path_'])
             
-            # Configure optimizer
             optimizer = tf.keras.optimizers.AdamW(
                 learning_rate=self.learning_rate,
-                weight_decay=0.01
+                weight_decay=0.01,
+                clipnorm=1.0  # Gradient clipping
             )
             loss = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
             self.model_.compile(optimizer=optimizer, loss=loss, metrics=['accuracy'])
@@ -333,13 +315,18 @@ if __name__ == "__main__":
     
     hyperparameter_space = [
         Categorical(['albert-base-v2'], name='model_name'),
-        Real(1e-5, 5e-4, prior='log-uniform', name='learning_rate'),
-        Integer(8, 32, name='batch_size'),
-        Integer(3, 10, name='epochs'), 
-        Integer(64, 256, name='max_length')
+        Real(1e-5, 5e-5, prior='log-uniform', name='learning_rate'), 
+        Integer(8, 16, name='batch_size'),  
+        Integer(2, 4, name='epochs')
     ]
     
-    classifier = BertClassifier()
+    classifier = BertClassifier(
+        learning_rate=2e-5, 
+        batch_size=16,      
+        epochs=3,           
+        max_length=128,  
+        random_state=42
+    )
     
     pipeline = BayesianTextTrainerPipeline(
         hyperparameter_space=hyperparameter_space,
@@ -348,6 +335,7 @@ if __name__ == "__main__":
         n_calls=15
     )
     
+
     pipeline.train()
     classifier.save()
     print(f"Model saved successfully at: {classifier._serialized_file_path}")
