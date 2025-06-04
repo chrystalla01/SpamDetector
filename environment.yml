@@ -20,6 +20,7 @@ dependencies:
   - sentencepiece
   - pip
   - psutil
+  - lightgbm
   - pip:
       - sentence-transformers
       - transformers
@@ -30,3 +31,4 @@ dependencies:
       - skope-rules
       - imodels # For rulefit rulebased model
       - xgboost==3.0.2
+      - keras_preprocessing
