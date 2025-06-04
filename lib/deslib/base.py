@@ -7,6 +7,8 @@
 
 import functools
 import math
+import string
+from typing import Any
 import warnings
 from abc import abstractmethod, ABCMeta
 
@@ -21,6 +23,8 @@ from sklearn.preprocessing import LabelEncoder, normalize
 from sklearn.utils.validation import (check_X_y, check_is_fitted, check_array,
                                       check_random_state)
 from sklearn.exceptions import NotFittedError
+from src.vectorizer.vectorizers import SBertEmbedder
+from src.util.debug import Log
 
 from deslib.util import KNNE
 from deslib.util import faiss_knn_wrapper
@@ -99,19 +103,11 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self
         """
         self.random_state_ = check_random_state(self.random_state)
+            
+        # Maintain a reference to original strings (required for gathering classifier pool predictions), and covert them to sbert vectors (required for competency search)
+        self.X_str = X
+        X = self._convert_data(X, "SBERTVector")
         
-        # Handle string data by converting to vectors before validation
-        self._is_original_string_data = self._is_string_data(X)
-        if self._is_original_string_data:
-            # Convert string data to vectors once and store vectorizer
-            X = self._convert_strings_to_vectors(X)
-            y = np.array(y)
-            warnings.warn(
-                "String data detected. Converting to vectors using SBERT.",
-                category=RuntimeWarning
-            )
-        
-        # Now everything is numerical
         X, y = self._validate_data(
             X,
             y,
@@ -122,14 +118,14 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         )
         self.n_features_ = X.shape[1]
 
-        # Check if the pool of classifiers is None.
-        # If yes, use a BaggingClassifier for the pool.
         if self.pool_classifiers is None:
-            X_dsel, y_dsel = self._fit_pool_classifiers(X, y)
+            #X_dsel, y_dsel = self._fit_pool_classifiers(X, y)
+            raise ValueError("'pool_classifiers' is None. Please provide a list of trained scikit-learn classifiers.")
         else:
             self._check_base_classifier_fitted()
             self.pool_classifiers_ = self.pool_classifiers
             X_dsel = X
+            X_dsel_str = self.X_str
             y_dsel = y
 
         self.n_classifiers_ = len(self.pool_classifiers_)
@@ -146,13 +142,19 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         # check if the input parameters are correct.
         self._setup_label_encoder(y)
         y_dsel = self.enc_.transform(y_dsel)
-        self._set_dsel(X_dsel, y_dsel)
+        self._set_dsel(X_dsel, X_dsel_str, y_dsel)
         self._set_region_of_competence_algorithm(X_dsel)
         self._validate_parameters()
 
         self.roc_algorithm_.fit(X_dsel, y_dsel)
-        self.BKS_DSEL_ = self._predict_base(self.DSEL_data_)
+        self.BKS_DSEL_ = self._predict_base(self.DSEL_data_str_)
         self.DSEL_processed_ = self.BKS_DSEL_ == y_dsel[:, np.newaxis]
+        
+        Log().debug("Finished fitting DES")
+        
+        self.X_sbert = None
+        self.X_count_vector = None
+        self.X_str = None
 
         return self
 
@@ -319,7 +321,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                            Predicted class label for each sample in X.
         """
         X = self._check_predict(X)
-        preds = np.empty(X.shape[0], dtype=np.intp)
+        preds = np.empty(len(X), dtype=np.intp)
         need_proba = self.needs_proba or self.voting == 'soft' or self.voting == 'meta'
 
         base_preds, base_probas = self._preprocess_predictions(X, need_proba)
@@ -330,7 +332,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         # predict with IH
         if ind_disagreement.size:
             distances, ind_ds_classifier, neighbors = self._IH_prediction(
-                X, ind_disagreement, preds, is_proba=False
+                self._convert_data(X, "SBERTVector"), ind_disagreement, preds, is_proba=False
             )
             # Predict with DS - Check if there are still samples to be labeled.
             if ind_ds_classifier.size:
@@ -342,6 +344,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                                                  neighbors, distances,
                                                  DFP_mask)
                 preds[inds] = preds_ds
+                
+        self.X_sbert = None
+        self.X_count_vector = None
+        self.X_str = None
 
         return self.classes_.take(preds)
 
@@ -349,80 +355,14 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         check_is_fitted(self,
                         ["DSEL_processed_", "DSEL_data_", "DSEL_target_"])
         
-        # Check if original training data was strings and convert thr query
-        if hasattr(self, '_is_original_string_data') and self._is_original_string_data:
-            if self._is_string_data(X):
-                # Convert query strings to vectors using the stored SBERT vectorizer
-                X = self._convert_query_strings_to_vectors(X)
-            X = np.asarray(X, dtype=np.float64)
-        else:
-            # Standard validation for numerical data
-            X = check_array(X)
+        #X = check_array(X)
             
-        if self.n_features_ != X.shape[1]:
-            raise ValueError("Number of features of the model must "
-                             "match the input. Model n_features is {0} and "
-                             "input n_features is {1}."
-                             "".format(self.n_features_, X.shape[1]))
+        #if self.n_features_ != len(X[0]):
+        #    raise ValueError("Number of features of the model must "
+        #                     "match the input. Model n_features is {0} and "
+        #                     "input n_features is {1}."
+        #                     "".format(self.n_features_, X.shape[1]))
         return X
-    
-    def _convert_query_strings_to_vectors(self, X):
-        """Convert query string data to vectors using the stored SBERT vectorizer.
-        
-        Parameters
-        ----------
-        X : array of strings
-            Query string data
-            
-        Returns
-        -------
-        X_vectorized : array of shape (n_samples, n_features)
-            Vectorized query data
-        """
-        X = np.array(X, dtype=object) if not isinstance(X, np.ndarray) else X
-        
-        return np.array([self._string_vectorizer.vectorize(text) for text in X])
-
-    def _is_string_data(self, X):
-        """Check if the input data contains strings rather.
-        We do that by checking the first few elements of the input data.
-        
-        Parameters
-        ----------
-        X : list
-            
-        Returns
-        -------
-        bool
-            True if data appears to be string/text data, False if numerical
-        """
-
-        if not isinstance(X, np.ndarray):
-            X = np.array(X)
-        
-        # We compare to object here because of python lists
-        # also this doesn't conflict with vectors as they are float64 not object
-        if X.ndim == 1 and X.dtype == object:
-            return True
-        
-        if X.ndim == 2 and X.dtype == object:
-            return True
-            
-        
-        try:
-            sample_size = min(5, len(X))
-            for i in range(sample_size):
-                if isinstance(X[i], str):
-                    return True
-                # Handle nested lists in case previous 2 checks fail
-                elif hasattr(X[i], '__iter__') and not isinstance(X[i], (str, bytes)):
-                    first_elem = next(iter(X[i]), None)
-                    if isinstance(first_elem, str):
-                        return True
-        except (IndexError, TypeError):
-            pass
-        
-        return False
 
     def predict_proba(self, X):
         """Estimates the posterior probabilities for sample in X.
@@ -440,7 +380,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         X = self._check_predict(X)
 
         self._check_predict_proba()
-        probas = np.zeros((X.shape[0], self.n_classes_))
+        
+        self.X_str = X
+        
+        probas = np.zeros((len(X), self.n_classes_))
         base_preds, base_probas = self._preprocess_predictions(X, True)
         # predict all agree
         ind_disagreement, ind_all_agree = self._split_agreement(base_preds)
@@ -461,6 +404,11 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                                                        neighbors, distances,
                                                        DFP_mask)
                 probas[inds] = probas_ds
+        
+        self.X_sbert = None
+        self.X_count_vector = None
+        self.X_str = None
+        
         return probas
     
     def predict_raw_meta_features(self, X):
@@ -475,6 +423,8 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         X = self._check_predict(X)
         self._check_predict_proba()
+        
+        self.X_str = X
 
         # Get base predictions and probabilities
         base_preds, base_probas = self._preprocess_predictions(X, req_proba=True)
@@ -484,7 +434,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
 
         # Compute region of competence info (for all samples)
         distances, _, neighbors = self._IH_prediction(
-            X, np.arange(X.shape[0]), np.zeros((X.shape[0], self.n_classes_)), is_proba=True
+            self._convert_data(X, "SBERTVector"), np.arange(len(X)), np.zeros((len(X), self.n_classes_)), is_proba=True
         )
 
         # Estimate competence and get DFP mask
@@ -505,50 +455,12 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             
             meta_features.extend(feature)
             
+        self.X_sbert = None
+        self.X_count_vector = None
+        self.X_str = None
+            
         return meta_features
     
-    def _ensemble_entropy(self, probas):
-        """
-        Compute entropy of the average class probabilities from an ensemble.
-
-        Parameters
-        ----------
-        probas : ndarray of shape (n_classifiers, n_classes)
-            The probability predictions from each classifier.
-
-        Returns
-        -------
-        ent : float
-            Entropy of the average ensemble prediction.
-        """
-        mean_proba = np.mean(probas, axis=0)
-        return entropy(mean_proba, base=2)
-    
-    def _classifier_disagreement(self, predictions):
-        """
-        Compute the pairwise disagreement among classifiers.
-
-        Parameters
-        ----------
-        predictions : ndarray of shape (n_classifiers,)
-            Predicted class labels by each classifier for a single sample.
-
-        Returns
-        -------
-        disagreement : float
-            Fraction of classifier pairs that disagree.
-        """
-        total_pairs = self.n_classifiers_ * (self.n_classifiers_ - 1) / 2
-        disagreements = 0
-
-        for i in range(self.n_classifiers_):
-            for j in range(i + 1, self.n_classifiers_):
-                if predictions[i] != predictions[j]:
-                    disagreements += 1
-
-        return disagreements / total_pairs if total_pairs > 0 else 0.0
-
-
     def _preprocess_predictions(self, X, req_proba):
         if req_proba:
             base_probabilities = self._predict_proba_base(X)
@@ -630,19 +542,19 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             DFP_mask = np.ones((neighbors.shape[0], self.n_classifiers_))
         return DFP_mask
 
-    def _fit_pool_classifiers(self, X, y):
-        if len(X) < 2:
-            raise ValueError('More than one sample is needed '
-                             'if the pool of classifiers is not informed.')
-        # Split the dataset into training (for the base classifier) and
-        # DSEL (for DS)
-        X_train, X_dsel, y_train, y_dsel = train_test_split(
-            X, y, test_size=self.DSEL_perc,
-            random_state=self.random_state_)
-        self.pool_classifiers_ = BaggingClassifier(
-            random_state=self.random_state_, n_jobs=self.n_jobs)
-        self.pool_classifiers_.fit(X_train, y_train)
-        return X_dsel, y_dsel
+    #def _fit_pool_classifiers(self, X, y):
+    #    if len(X) < 2:
+    #        raise ValueError('More than one sample is needed '
+    #                         'if the pool of classifiers is not informed.')
+    #    # Split the dataset into training (for the base classifier) and
+    #    # DSEL (for DS)
+    #    X_train, X_dsel, y_train, y_dsel = train_test_split(
+    #        X, y, test_size=self.DSEL_perc,
+    #        random_state=self.random_state_)
+    #    self.pool_classifiers_ = BaggingClassifier(
+    #        random_state=self.random_state_, n_jobs=self.n_jobs)
+    #    self.pool_classifiers_.fit(X_train, y_train)
+    #    return X_dsel, y_dsel
 
     def _check_label_encoder(self):
         # Check if base classifiers are not using LabelEncoder (the case for
@@ -695,7 +607,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         else:
             return self.enc_.transform(y)
 
-    def _set_dsel(self, X, y):
+    def _set_dsel(self, X, X_str, y):
         """Pre-Process the input X and y data into the dynamic selection
         dataset(DSEL) and get information about the structure of the data
         (e.g., n_classes, n_samples, classes)
@@ -703,18 +615,16 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         Parameters
         ----------
         X : array of shape (n_samples, n_features)
-            The Input data (now always numerical after conversion).
+            The Input data.
 
         y : array of shape (n_samples)
             class labels of each sample in X.
         """
         self.DSEL_data_ = X
+        self.DSEL_data_str_ = X_str
         self.DSEL_target_ = y
         self.n_classes_ = self.classes_.size
-
-        # All data is now numerical with proper n_features_
-        if not hasattr(self, 'n_features_') or self.n_features_ is None:
-            self.n_features_ = X.shape[1]
+        self.n_features_ = X.shape[1]
         self.n_samples_ = self.DSEL_target_.size
 
     def _set_region_of_competence_algorithm(self, X):
@@ -785,65 +695,127 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         processed_dsel = BKS_dsel == self.DSEL_target_[:, np.newaxis]
         return processed_dsel, BKS_dsel
 
+    #def _predict_base(self, X):
+    #    """ Get the predictions of each base classifier in the pool for all
+    #        samples in X.
+#
+    #    Parameters
+    #    ----------
+    #    X : array of shape (n_samples, n_features)
+    #        The test examples.
+#
+    #    Returns
+    #    -------
+    #    predictions : array of shape (n_samples, n_classifiers)
+    #                  The predictions of each base classifier for all samples
+    #                  in X.
+    #    """
+    #    predictions = np.zeros((len(X), self.n_classifiers_), # using "len(X) instead of X.shape[] cause its a list not numpy array
+    #                           dtype=np.intp)
+#
+    #    for index, clf in enumerate(self.pool_classifiers_):
+    #        #labels = clf.predict(X[:, self.estimator_features_[index]])
+    #        labels = clf.predict([
+    #            [sample[i] for i in self.estimator_features_[index]]
+    #            for sample in X
+    #        ])
+#
+    #        predictions[:, index] = self._encode_base_labels(labels)
+    #    return predictions
+    
     def _predict_base(self, X):
-        """ Get the predictions of each base classifier in the pool for all
-            samples in X.
+        predictions = np.zeros((len(X), self.n_classifiers_), dtype=np.intp)
 
-        Parameters
-        ----------
-        X : array of shape (n_samples, n_features)
-            The test examples (now always numerical after conversion).
-
-        Returns
-        -------
-        predictions : array of shape (n_samples, n_classifiers)
-                      The predictions of each base classifier for all samples
-                      in X.
-        """
-        predictions = np.zeros((X.shape[0], self.n_classifiers_),
-                               dtype=np.intp)
-
-        # All data is now numerical after conversion in fit()
         for index, clf in enumerate(self.pool_classifiers_):
-            # Handle both original string data (now vectorized) and numerical data
-            if hasattr(self, '_is_original_string_data') and self._is_original_string_data:
-                # For originally string data, pass full vectorized features to text classifiers
-                labels = clf.predict(X)
-            else:
-                # For numerical data, slice features as before
-                labels = clf.predict(X[:, self.estimator_features_[index]])
+            labels = clf.predict(self._convert_data(X, clf.get_data_type()))
             predictions[:, index] = self._encode_base_labels(labels)
+
         return predictions
 
+#    def _predict_proba_base(self, X):
+#        """ Get the predictions (probabilities) of each base classifier in the
+#        pool for all samples in X.
+#
+#        Parameters
+#        ----------
+#        X : array of shape (n_samples, n_features)
+#            The test examples.
+#
+#        Returns
+#        -------
+#        probabilities : array of shape (n_samples, n_classifiers, n_classes)
+#                        Probabilities estimates of each base classifier for all
+#                        test samples.
+#        """
+#        probas = np.zeros(
+#            (len(X), self.n_classifiers_, self.n_classes_))
+#
+#        for index, clf in enumerate(self.pool_classifiers_):
+#            probas[:, index] = clf.predict_proba(
+#                X[:, self.estimator_features_[index]])
+#        return probas
+
     def _predict_proba_base(self, X):
-        """ Get the predictions (probabilities) of each base classifier in the
-        pool for all samples in X.
+        """ Get the probability predictions of each base classifier
+            in the pool for all samples in X (string input supported).
 
         Parameters
         ----------
-        X : array of shape (n_samples, n_features)
-            The test examples (now always numerical after conversion).
+        X : list of str
+            The test examples (raw text).
 
         Returns
         -------
-        probabilities : array of shape (n_samples, n_classifiers, n_classes)
-                        Probabilities estimates of each base classifier for all
-                        test samples.
+        probas : array of shape (n_samples, n_classifiers, n_classes)
+            Probabilities estimates of each base classifier for all test samples.
         """
-        probas = np.zeros(
-            (X.shape[0], self.n_classifiers_, self.n_classes_))
+        probas = np.zeros((len(X), self.n_classifiers_, self.n_classes_))
 
-        # All data is now numerical after conversion in fit()
         for index, clf in enumerate(self.pool_classifiers_):
-            # Handle both original string data (now vectorized) and numerical data
-            if hasattr(self, '_is_original_string_data') and self._is_original_string_data:
-                # For originally string data, pass full vectorized features to text classifiers  
-                probas[:, index] = clf.predict_proba(X)
-            else:
-                # For numerical data, slice features as before
-                probas[:, index] = clf.predict_proba(
-                    X[:, self.estimator_features_[index]])
+            
+            base_proba = clf.predict_proba(self._convert_data(X, clf.get_data_type()))
+
+            if base_proba.shape[1] != self.n_classes_:
+                raise ValueError(
+                    f"Classifier at index {index} returned {base_proba.shape[1]} classes, "
+                    f"expected {self.n_classes_}."
+                )
+
+            probas[:, index, :] = base_proba
+
         return probas
+    
+    def _convert_data(self, X, datatype) -> Any:
+        if datatype == "SBERTVector":
+            if not hasattr(self, "X_sbert") or self.X_sbert is None:
+                self.X_sbert = self._preprocess_input(X, datatype)
+            return self.X_sbert
+
+        elif datatype == "RawText":
+            if not hasattr(self, "X_str") or self.X_str is None:
+                self.X_str = self._preprocess_input(X, datatype)
+            return self.X_str
+
+        elif datatype == "CountVector":
+            if not hasattr(self, "X_count_vector") or self.X_count_vector is None:
+                self.X_count_vector = self._preprocess_input(X, datatype)
+            return self.X_count_vector
+        
+    
+    def _preprocess_input(self, X, datatype) -> Any:
+        from src.vectorizer.vectorizers import CountVectorizer, SBertEmbedder
+
+        if datatype == "RawText":
+            if isinstance(X, np.ndarray):
+                X.tolist()
+            return X
+
+        elif datatype == "SBERTVector":
+            return SBertEmbedder().vectorize(X)
+
+        elif datatype == "CountVector":
+            return CountVectorizer().vectorize(X)
+
 
     @staticmethod
     def _all_classifier_agree(predictions):
@@ -956,6 +928,6 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         
         from src.vectorizer.vectorizers import SBertEmbedder
         self._string_vectorizer = SBertEmbedder()
-        X_vectorized = np.array([self._string_vectorizer.vectorize(text) for text in X])
+        X_vectorized = self._string_vectorizer.vectorize(X)
             
         return X_vectorized

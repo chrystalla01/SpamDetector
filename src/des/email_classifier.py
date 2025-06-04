@@ -50,14 +50,15 @@ def load_classifiers():
         list: List of trained classifier objects
     """
     
-    # return { 
-    #         "LightGBM" : LightGBM().load(),
-    #         "NaiveBayes" : NaiveBayes().load(),
-    #         "LogisticRegression" : LogisticRegression().load()}
-    cm = ClassifierManager()
-    classifiers = cm.get_all_classifiers()
-    # TODO remove this once rule-based is ready
-    return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower()}
+    return { 
+            "LightGBM" : LightGBM().load(),
+            "NaiveBayes" : NaiveBayes().load(),
+            "LogisticRegression" : LogisticRegression().load()}
+    #cm = ClassifierManager()
+    #classifiers = cm.get_all_classifiers()
+    #
+    ## TODO remove this once rule-based is ready
+    #return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower()}
 
 
 def download_faiss_index(des_version, k):
