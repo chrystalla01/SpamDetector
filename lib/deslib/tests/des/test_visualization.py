@@ -39,3 +39,6 @@ if __name__ == "__main__":
     ClassifierVisualizer.print_classification_metrics(y_test, y_pred)
     ClassifierVisualizer.plot_confusion_matrix(y_test, y_pred)
     ClassifierVisualizer.plot_roc_curve(y_test, y_proba)
+
+#to run use: python -m lib.deslib.tests.des.test_visualization
+#run as a module
