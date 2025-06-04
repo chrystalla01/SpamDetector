@@ -13,8 +13,8 @@ from skopt.space import Integer, Categorical, Real
 from src.classifier.base import AbstractClassifier
 from src.util.debug import Log
 
-tf.config.threading.set_inter_op_parallelism_threads(0)
-tf.config.threading.set_intra_op_parallelism_threads(0)  
+tf.config.threading.set_inter_op_parallelism_threads(4)
+tf.config.threading.set_intra_op_parallelism_threads(4)  
 
 class BertClassifier(AbstractClassifier):
     """ALBERT-based classifier for spam detection."""
@@ -311,7 +311,7 @@ class BertClassifier(AbstractClassifier):
             self.tokenizer_ = AlbertTokenizer.from_pretrained(state['tokenizer_path_'])
 
 if __name__ == "__main__":
-    from src.classifier.trainer.pipeline import BayesianTextTrainerPipeline
+    from src.classifier.trainer.pipeline import TextTrainerPipeline
     
     hyperparameter_space = [
         Categorical(['albert-base-v2'], name='model_name'),
@@ -327,15 +327,7 @@ if __name__ == "__main__":
         max_length=128,  
         random_state=42
     )
-    
-    pipeline = BayesianTextTrainerPipeline(
-        hyperparameter_space=hyperparameter_space,
-        classifier=classifier,
-        invalid_param_penalty=0.14,
-        n_calls=15
-    )
-    
 
+    pipeline = TextTrainerPipeline(
+        classifier=classifier)
     pipeline.train()
-    classifier.save()
-    print(f"Model saved successfully at: {classifier._serialized_file_path}")
