@@ -156,7 +156,7 @@ class METADES(BaseDES):
                  DFP=False, with_IH=False, safe_k=None, IH_rate=0.30,
                  random_state=None, knn_classifier='knn', knne=False,
                  knn_metric='minkowski', DSEL_perc=0.5, n_jobs=-1,
-                 voting='hard', knn_options=None):
+                 voting='hard',metavoter=None, knn_options=None):
 
         super(METADES, self).__init__(pool_classifiers=pool_classifiers,
                                       k=k,
@@ -173,6 +173,7 @@ class METADES(BaseDES):
                                       DSEL_perc=DSEL_perc,
                                       n_jobs=n_jobs,
                                       voting=voting,
+                                      metavoter=metavoter,
                                       knn_options=knn_options)
         if pool_classifiers is None:
             pool_classifiers = []
