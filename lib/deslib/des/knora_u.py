@@ -114,7 +114,7 @@ class KNORAU(BaseDES):
     """
 
     def __init__(self, pool_classifiers=None, k=7, DFP=False, with_IH=False,
-                 safe_k=None, IH_rate=0.30, random_state=None, voting='hard',
+                 safe_k=None, IH_rate=0.30, random_state=None, voting='hard', metavoter=None,
                  knn_classifier='knn', knn_metric='minkowski', knne=False,
                  DSEL_perc=0.5, n_jobs=-1, knn_options=None):
         super(KNORAU, self).__init__(pool_classifiers, k,
@@ -130,7 +130,8 @@ class KNORAU(BaseDES):
                                      DSEL_perc=DSEL_perc,
                                      n_jobs=n_jobs,
                                      voting=voting,
-                                    knn_options=knn_options)
+                                     metavoter=metavoter,
+                                     knn_options=knn_options)
 
     def estimate_competence(self, competence_region, distances=None,
                             predictions=None):

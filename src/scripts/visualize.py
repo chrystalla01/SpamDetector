@@ -164,7 +164,10 @@ def sbert_classifier_region_of_competence():
         Log().info(f"Gathering correctness on {clf_name}...")
         idx, correct = clf.get_prediction_tuples()  
         classifier_correctness[clf_name] = correct
+        correct = np.array(correct)
+        #Log().info(f"{correct[0:2]}")
         correct_counts += (correct == 1)
+        #Log().info(f"{correct_counts[:4]}")
 
     Log().info("Getting TSNE features....")
     tsne = TSNE(n_components=2, random_state=42, perplexity=30)
