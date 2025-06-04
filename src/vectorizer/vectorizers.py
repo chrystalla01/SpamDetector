@@ -79,7 +79,10 @@ class SBertEmbedder(AbstractVectorizer):
         self.model = SentenceTransformer("all-MiniLM-L6-v2")
         
     def vectorize(self, text) -> np.ndarray:
-        return self.model.encode(sentences=clean_text(text), convert_to_numpy=True, normalize_embeddings=True, device="cpu", precision="float32", prompt=None)
+        cleaned_text = [clean_text(email) for email in text]
+        encodings = self.model.encode(sentences=cleaned_text, convert_to_numpy=True, normalize_embeddings=True, device="cpu", precision="float32", prompt=None)
+        Log().debug("Encoded SBERT Vectors")
+        return encodings
     
     def get_embedding_length(self) -> int:
         return 384
@@ -91,8 +94,10 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
         return super()._init_hook(*args, **kwargs)
     
     def vectorize(self, text) -> csr_matrix:
-        if getattr(self, "model_", None) is not None:                
-            return self.model_.transform(text) # type: ignore
+        if getattr(self, "model_", None) is not None:        
+            encodings = self.model_.transform(text)
+            Log().debug("Encoded Word-Count Vectors")
+            return encodings # type: ignore
         else:
             raise NotFittedError("Count vectorizer has not been fitted, call fit() before trying to vectorize text")
     

@@ -58,10 +58,12 @@ class LSTMClassifier(AbstractClassifier):
     def predict(self, X: List[str]) -> NDArray[int]:
         """Accept raw-text lists directly."""
         check_is_fitted(self)
+        #X = self._preprocess_input(X)
         return self._predict(X)
 
     def predict_proba(self, X: List[str]) -> NDArray[np.float64]:
         check_is_fitted(self)
+        #X = self._preprocess_input(X)
         return self._predict_proba(X)
 
     def _fit_init(self) -> None:

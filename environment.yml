@@ -25,7 +25,6 @@ dependencies:
       - sentence-transformers
       - transformers
       - tf-keras
-      - deslib==0.3.7 # DES library
       - faiss-cpu
       - vectors
       - skope-rules

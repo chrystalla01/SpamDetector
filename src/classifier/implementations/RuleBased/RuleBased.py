@@ -25,19 +25,19 @@ class RuleBased(AbstractClassifier):
     # Override
     def predict(self, X) -> NDArray[int_]:
         check_is_fitted(self)
+        #X = self._preprocess_input(X)
         return self._predict(check_array(X, accept_sparse=True, accept_large_sparse=True))
     
     def _predict(self, X) -> NDArray:
-        X = self.preprocess_input(X)
         return np.asarray(self.model_.predict(X))
 
     # Override
     def predict_proba(self, X) -> NDArray[float64]:
         check_is_fitted(self)
+        #X = self._preprocess_input(X)
         return self._predict_proba(check_array(X, accept_sparse=True, accept_large_sparse=True))
     
     def _predict_proba(self, X) -> NDArray[float64]:
-        X = self.preprocess_input(X)
         return np.asarray(self.model_.predict_proba(X), dtype=np.float64)
 
     
