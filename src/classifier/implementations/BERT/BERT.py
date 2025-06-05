@@ -311,7 +311,7 @@ class BertClassifier(AbstractClassifier):
             self.tokenizer_ = AlbertTokenizer.from_pretrained(state['tokenizer_path_'])
 
 if __name__ == "__main__":
-    from src.classifier.trainer.pipeline import BayesianTextTrainerPipeline
+    from src.classifier.trainer.pipeline import TextTrainerPipeline
     
     hyperparameter_space = [
         Categorical(['albert-base-v2'], name='model_name'),
@@ -327,15 +327,7 @@ if __name__ == "__main__":
         max_length=128,  
         random_state=42
     )
-    
-    pipeline = BayesianTextTrainerPipeline(
-        hyperparameter_space=hyperparameter_space,
-        classifier=classifier,
-        invalid_param_penalty=0.14,
-        n_calls=15
-    )
-    
 
+    pipeline = TextTrainerPipeline(
+        classifier=classifier)
     pipeline.train()
-    classifier.save()
-    print(f"Model saved successfully at: {classifier._serialized_file_path}")
