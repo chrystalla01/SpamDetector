@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from numpy.typing import NDArray
-from numpy import int_, float64
+from numpy import int_, float64, ndarray
 import cloudpickle
 import os
 import sys
@@ -33,6 +33,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
     
     def predict(self, X) -> NDArray[int_]:
         check_is_fitted(self)
+        #X = self._preprocess_input(X)
         return self._predict(check_array(X, accept_sparse=False))
     
     @abstractmethod
@@ -41,6 +42,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
     
     def predict_proba(self, X) -> NDArray[float64]:
         check_is_fitted(self)
+        #X = self._preprocess_input(X)
         return self._predict_proba(check_array(X, accept_sparse=False))
     
     @abstractmethod
@@ -141,7 +143,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
 
             # Create a data/ directory right next to the subclass module
             data_dir = os.path.join(module_abs_dir, "data")
-            Log().debug(f"Data dir : {data_dir}")
+            Log().debug(f"Data dir : {data_dir}", self)
             os.makedirs(data_dir, exist_ok=True)
 
             self._serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
@@ -180,7 +182,7 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
             self.__class__.__name__ + "_perf"
         )
         
-        Log().info(f"Loaded .pkl file from : {data_dir}")
+        Log().debug(f"Loaded .pkl file from : {data_dir}")
 
         return classifier_instance
     
@@ -245,22 +247,21 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         #self._init_db_connection()
         return self.performance_database_connection_.get_datapointID_and_prediction()
     
-    def preprocess_input(self, x: Any) -> Any:
+    def _preprocess_input(self, X: Any) -> Any:
         if not hasattr(self, "data_type_"):
             raise RuntimeError(f"{self.__class__.__name__} has no data type set. Use set_data_type().")
 
-        from src.vectorizer.vectorizers import CountVectorizer, TfidfNgramVectorizer, SBertEmbedder
+        from src.vectorizer.vectorizers import CountVectorizer, SBertEmbedder
 
         if self.data_type_ == "RawText":
-            return x 
+            if isinstance(X, ndarray):
+                X.tolist()
+            return X
 
         elif self.data_type_ == "SBERTVector":
-            return SBertEmbedder().vectorize(x)
+            return SBertEmbedder().vectorize(X)
 
         elif self.data_type_ == "CountVector":
-            return CountVectorizer().vectorize(x)
-
-        elif self.data_type_ == "TFIDFVector":
-            return TfidfNgramVectorizer().vectorize(x)
+            return CountVectorizer().vectorize(X)
 
         raise ValueError(f"Unsupported data type: {self.data_type_}")

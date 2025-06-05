@@ -13,8 +13,8 @@ from skopt.space import Integer, Categorical, Real
 from src.classifier.base import AbstractClassifier
 from src.util.debug import Log
 
-tf.config.threading.set_inter_op_parallelism_threads(0)
-tf.config.threading.set_intra_op_parallelism_threads(0)  
+tf.config.threading.set_inter_op_parallelism_threads(6)
+tf.config.threading.set_intra_op_parallelism_threads(6)  
 
 class BertClassifier(AbstractClassifier):
     """ALBERT-based classifier for spam detection."""
@@ -79,6 +79,7 @@ class BertClassifier(AbstractClassifier):
             Predicted class labels
         """
         check_is_fitted(self, ['model_', 'tokenizer_', 'classes_'])
+        #X = self._preprocess_input(X)
         return self._predict(X)
 
     def predict_proba(self, X) -> NDArray[float64]:
@@ -90,6 +91,7 @@ class BertClassifier(AbstractClassifier):
             Class probabilities
         """
         check_is_fitted(self, ['model_', 'tokenizer_', 'classes_'])
+        #X = self._preprocess_input(X)
         return self._predict_proba(X)
 
     def _predict(self, X: NDArray[Any]) -> NDArray[int_]:
@@ -296,19 +298,26 @@ class BertClassifier(AbstractClassifier):
 
     def _set_state_hook(self, state) -> None:
         """Restore non-pickleable objects after loading."""
-        if 'model_path_' in state and os.path.exists(state['model_path_']):
-            self.model_ = TFAlbertForSequenceClassification.from_pretrained(state['model_path_'])
+        if hasattr(state, '__dict__'):
+            state_dict = state.__dict__
+        else:
+            state_dict = state
+            
+        if 'model_path_' in state_dict and os.path.exists(state_dict['model_path_']):
+            self.model_ = TFAlbertForSequenceClassification.from_pretrained(state_dict['model_path_'])
+            
+            learning_rate = state_dict.get('learning_rate', 1e-4)
             
             optimizer = tf.keras.optimizers.AdamW(
-                learning_rate=self.learning_rate,
+                learning_rate=learning_rate,
                 weight_decay=0.01,
                 clipnorm=1.0  # Gradient clipping
             )
             loss = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
             self.model_.compile(optimizer=optimizer, loss=loss, metrics=['accuracy'])
             
-        if 'tokenizer_path_' in state and os.path.exists(state['tokenizer_path_']):
-            self.tokenizer_ = AlbertTokenizer.from_pretrained(state['tokenizer_path_'])
+        if 'tokenizer_path_' in state_dict and os.path.exists(state_dict['tokenizer_path_']):
+            self.tokenizer_ = AlbertTokenizer.from_pretrained(state_dict['tokenizer_path_'])
 
 if __name__ == "__main__":
     from src.classifier.trainer.pipeline import TextTrainerPipeline

@@ -42,23 +42,48 @@ def load_training_data():
     
     return db_connection.get_all_sbert_vectors_labels()
 
+def load_albert():
+    """
+    Load ALBERT classifier using the existing BertClassifier class.
+    
+    Returns:
+        Loaded ALBERT classifier instance that's compatible with sklearn interface
+    """
+    try:
+        from src.classifier.implementations.BERT.BERT import BertClassifier
+        
+        # Create and load the classifier using the existing implementation
+        albert_classifier = BertClassifier()
+        albert_classifier.load()
+        Log().info("ALBERT classifier loaded successfully")
+        return albert_classifier
+        
+    except ImportError as e:
+        Log().warning(f"BERT dependencies not available: {e}. Skipping ALBERT classifier.")
+        return None
+    except Exception as e:
+        Log().warning(f"Failed to load ALBERT classifier: {e}. Skipping ALBERT.")
+        return None
+
 def load_classifiers():
     """
     Load all available classifiers from the ClassifierManager.
     
     Returns:
-        list: List of trained classifier objects
+        dict: Dictionary of trained classifier objects
     """
+    classifiers = {
+        "LightGBM": LightGBM().load(),
+        "NaiveBayes": NaiveBayes().load(),
+        "LogisticRegression": LogisticRegression().load()
+    }
     
-    # return { 
-    #         "LightGBM" : LightGBM().load(),
-    #         "NaiveBayes" : NaiveBayes().load(),
-    #         "LogisticRegression" : LogisticRegression().load()}
-    cm = ClassifierManager()
-    classifiers = cm.get_all_classifiers()
-    # TODO remove this once rule-based is ready
-    return {name: clf for name, clf in classifiers.items() if 'rule' not in name.lower()}
-
+    albert = load_albert()
+    if albert is not None:
+        classifiers["ALBERT"] = albert
+        Log().info("Added ALBERT classifier to the pool")
+    
+    return classifiers
 
 def download_faiss_index(des_version, k):
     """

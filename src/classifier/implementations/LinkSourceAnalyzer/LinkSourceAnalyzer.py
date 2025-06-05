@@ -15,6 +15,8 @@ from urllib.parse import urlparse
 from email import message_from_string
 from email.policy import default
 from src.classifier.base import AbstractClassifier
+from sklearn.utils.multiclass import unique_labels
+from sklearn.utils.validation import check_array, check_is_fitted
 
 PREDICTION_THRESHOLD = 0.2
 
@@ -120,6 +122,38 @@ class RuleBasedLinkClassifier(AbstractClassifier):
             if not any(ip in u for u in urls):
                 urls.append('http://' + ip)
         return urls
+    
+    def predict(self, X) -> NDArray[np.int_]:
+        check_is_fitted(self)
+        #X = self._preprocess_input(X)
+        return self._predict(X)
+    
+    def predict_proba(self, X) -> np.ndarray:
+        check_is_fitted(self)
+        #X = self._preprocess_input(X)
+        return self._predict_proba(X)
+    
+    def fit(self, X, y) -> Self:
+        """Method to train the classifier on passed in data and labels
+        
+        Args:
+            X (NDArray[Any]): array of training data (email vectors)
+            y (NDArray[Any]): array of training data labels (true (spam) and false (ham) values) 
+            
+        Returns:
+            Self : Trained instance of this concrete classifier
+        """
+        # Make sure to only initialize once if fit is called multiple times
+        if getattr(self, "_initialized", False) is False:
+            self._fit_universal_init()
+            self._fit_init()
+            self._initialized = True
+        
+        # Discover unique class labels for DESLib
+        self.classes_ = unique_labels(y)
+        
+        # Call fit training implementation delegated to concrete classifier
+        return self._fit_train(X, y)
 
     def _score_url(self, url: str) -> float:
         score = 0.0
@@ -217,4 +251,10 @@ class RuleBasedLinkClassifier(AbstractClassifier):
                 setattr(self, k, v)
         return self
 
+if __name__ == "__main__":
+    from src.classifier.trainer.pipeline import TextTrainerPipeline
+    
+    classifier = RuleBasedLinkClassifier(threshold=0.7)
+    
+    TextTrainerPipeline(classifier=classifier).train()
     
