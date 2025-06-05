@@ -79,6 +79,7 @@ class BertClassifier(AbstractClassifier):
             Predicted class labels
         """
         check_is_fitted(self, ['model_', 'tokenizer_', 'classes_'])
+        #X = self._preprocess_input(X)
         return self._predict(X)
 
     def predict_proba(self, X) -> NDArray[float64]:
@@ -90,6 +91,7 @@ class BertClassifier(AbstractClassifier):
             Class probabilities
         """
         check_is_fitted(self, ['model_', 'tokenizer_', 'classes_'])
+        #X = self._preprocess_input(X)
         return self._predict_proba(X)
 
     def _predict(self, X: NDArray[Any]) -> NDArray[int_]:
