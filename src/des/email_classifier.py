@@ -4,6 +4,8 @@ import os
 import psutil
 from sklearn.naive_bayes import MultinomialNB
 
+from src.database.data_split_database_connection import DataSplitDatabaseConnection
+
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
 import faiss
@@ -38,9 +40,9 @@ def load_training_data():
     Returns:
         tuple: (X_train, y_train) the training data and their labels
     """
-    db_connection = EmbeddingsDatabaseConnection()
+    db_connection = DataSplitDatabaseConnection()
     
-    return db_connection.get_all_sbert_vectors_labels()
+    return db_connection.get_dsel_strings_labels()
 
 def load_albert():
     """
@@ -184,7 +186,7 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
                 bert_classifier = BertClassifier()
                 bert_classifier.load()
                 
-                prediction = bert_classifier.predict([non_embedded_email])
+                prediction = bert_classifier.predict(non_embedded_email)
                 if prediction[0] == 0:
                     return "ham"
                 elif prediction[0] == 1:
@@ -250,7 +252,7 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     des_classifier.fit(X_train, y_train)
     
     # Get prediction
-    pred = des_classifier.predict(email_vector.reshape(1, -1))
+    pred = des_classifier.predict(non_embedded_email)
     
     # Convert numeric prediction to email label
     if pred[0] == 0:

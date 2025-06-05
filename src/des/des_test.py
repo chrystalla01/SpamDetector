@@ -27,7 +27,7 @@ pprint.pp(threadpoolctl.threadpool_info())
 
 #print(classify_email(email_input, k=5, voting_mechanism='hard', des_version='metades')) 
 #CORRECT OUTPUT
-print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-e')) 
+print(classify_email([email_input], k=2, voting_mechanism='hard', des_version='knora-e')) 
 #CORRECT OUTPUT
 #print(classify_email(email_input, k=2, voting_mechanism='hard', des_version='knora-u'))
 #CORRECT OUTPUT
