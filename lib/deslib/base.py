@@ -85,7 +85,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         #        "Using voting='meta' requires a trained metavoter. Please use predict_raw_meta_features() to extract the features from a training set and train a scikit-learn classifier."
         #    )
 
-    def fit(self, X, y):
+    def fit(self, X, y, X_sbert = None):
         """Prepare the DS model by setting the KNN algorithm and
         pre-processing the information required to apply the DS
         methods
@@ -106,6 +106,11 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             
         # Maintain a reference to original strings (required for gathering classifier pool predictions), and covert them to sbert vectors (required for competency search)
         self.X_str = X
+        # Handling for strings
+        self.X_str = X
+        if X_sbert is not None:
+            self.X_sbert = X_sbert
+            
         X = self._convert_data(X, "SBERTVector")
         
         X, y = self._validate_data(
@@ -307,7 +312,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         """
         pass
     
-    def predict(self, X):
+    def predict(self, X, X_sbert = None):
         """Predict the class label for each sample in X.
 
         Parameters
@@ -321,6 +326,12 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                            Predicted class label for each sample in X.
         """
         X = self._check_predict(X)
+        
+        # handling for strings
+        self.X_str = X
+        if X_sbert is not None:
+            self.X_sbert = X_sbert
+        
         preds = np.empty(len(X), dtype=np.intp)
         need_proba = self.needs_proba or self.voting == 'soft' or self.voting == 'meta'
 
@@ -364,7 +375,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         #                     "".format(self.n_features_, X.shape[1]))
         return X
 
-    def predict_proba(self, X):
+    def predict_proba(self, X, X_sbert = None):
         """Estimates the posterior probabilities for sample in X.
 
         Parameters
@@ -381,7 +392,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
 
         self._check_predict_proba()
         
+        # Handling for strings
         self.X_str = X
+        if X_sbert is not None:
+            self.X_sbert = X_sbert
         
         probas = np.zeros((len(X), self.n_classes_))
         base_preds, base_probas = self._preprocess_predictions(X, True)
@@ -411,7 +425,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         
         return probas
     
-    def predict_raw_meta_features(self, X):
+    def predict_raw_meta_features(self, X, X_sbert = None):
         """
         Returns meta-feature vectors for each input sample.
         Each vector includes:
@@ -424,7 +438,10 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         X = self._check_predict(X)
         self._check_predict_proba()
         
+        # Handling for strings
         self.X_str = X
+        if X_sbert is not None:
+            self.X_sbert = X_sbert
 
         # Get base predictions and probabilities
         base_preds, base_probas = self._preprocess_predictions(X, req_proba=True)
@@ -436,14 +453,6 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         distances, _, neighbors = self._IH_prediction(
             self._convert_data(X, "SBERTVector"), np.arange(len(X)), np.zeros((len(X), self.n_classes_)), is_proba=True
         )
-
-        # Estimate competence and get DFP mask
-        #competences = self.estimate_competence(
-        #    competence_region=neighbors,
-        #    distances=distances,
-        #    predictions=base_preds
-        #)
-        #DFP_mask = self._get_DFP_mask(neighbors)
 
         for i in range(n_samples): 
             feature = self._predict_proba_with_raw_outputs(
