@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 from numpy import float64, int_
 from numpy.typing import NDArray
@@ -11,6 +12,7 @@ from sklearn.utils.multiclass import unique_labels
 from skopt.space import Integer, Categorical, Real
 
 from src.classifier.base import AbstractClassifier
+from src.database.classifier_performance_db_connection import ClassifierPerformanceDatabaseConnection
 from src.util.debug import Log
 
 tf.config.threading.set_inter_op_parallelism_threads(6)
@@ -295,6 +297,54 @@ class BertClassifier(AbstractClassifier):
             self.tokenizer_.save_pretrained(tokenizer_dir)
             state['tokenizer_path_'] = tokenizer_dir
             del state['tokenizer_']
+
+    def load(self) -> Self:
+        """Load model directly from TensorFlow native format NOT pickle."""
+        module_file = sys.modules[self.__class__.__module__].__file__
+        if module_file is None:
+            raise ValueError(f"Module file not found for the class: {self.__class__.__name__}")
+
+        module_abs_dir = os.path.dirname(os.path.abspath(module_file))
+        data_dir = os.path.join(module_abs_dir, "data")
+        
+        model_dir = os.path.join(data_dir, "albert_model")
+        tokenizer_dir = os.path.join(data_dir, "albert_tokenizer")
+        
+        if not os.path.exists(model_dir) or not os.path.exists(tokenizer_dir):
+            raise FileNotFoundError(f"TensorFlow model or tokenizer directories not found in {data_dir}")
+        
+        # Load model and tokenizer from TensorFlow native format
+        self.model_ = TFAlbertForSequenceClassification.from_pretrained(model_dir)
+        self.tokenizer_ = AlbertTokenizer.from_pretrained(tokenizer_dir)
+        
+        # Only compile if the model is not already compiled
+        try:
+            # Will fail if already compiled
+            optimizer = tf.keras.optimizers.AdamW(
+                learning_rate=self.learning_rate,
+                weight_decay=0.01,
+                clipnorm=1.0
+            )
+            loss = tf.keras.losses.SparseCategoricalCrossentropy(from_logits=True)
+            self.model_.compile(optimizer=optimizer, loss=loss, metrics=['accuracy'])
+        except (ValueError, TypeError) as e:
+            Log().debug(f"Albert model compilation skipped {e}")
+        
+        self.classes_ = np.array([0, 1])
+        self.n_features_in_ = 1
+        
+        self._performance_database_path = data_dir
+        self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
+            data_dir,
+            self.__class__.__name__ + "_perf"
+        )
+        
+        self.set_data_type("text")
+        
+        Log().debug(f"Loaded TensorFlow model from: {model_dir}")
+        Log().debug(f"Loaded tokenizer from: {tokenizer_dir}")
+        
+        return self
 
     def _set_state_hook(self, state) -> None:
         """Restore non-pickleable objects after loading."""
