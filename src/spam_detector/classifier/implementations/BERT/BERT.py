@@ -310,6 +310,8 @@ class BertClassifier(AbstractClassifier):
         model_dir = os.path.join(data_dir, "albert_model")
         tokenizer_dir = os.path.join(data_dir, "albert_tokenizer")
         
+        serialized_file_path = os.path.join(data_dir, f"{self.__class__.__name__}.pkl")
+        
         if not os.path.exists(model_dir) or not os.path.exists(tokenizer_dir):
             raise FileNotFoundError(f"TensorFlow model or tokenizer directories not found in {data_dir}")
         
@@ -334,6 +336,7 @@ class BertClassifier(AbstractClassifier):
         self.n_features_in_ = 1
         
         self._performance_database_path = data_dir
+        self._serialized_file_path = serialized_file_path
         self.performance_database_connection_ = ClassifierPerformanceDatabaseConnection(
             data_dir,
             self.__class__.__name__ + "_perf"
