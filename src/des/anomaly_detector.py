@@ -15,27 +15,24 @@ class AnomalyDetector:
         self.distance_threshold = distance_threshold
         self.faiss_index_ = faiss_index
 
-    def is_anomaly(self, input_embedding):
-        """
-        Check if input is anomalous based just on distance threshold.
-        
-        Args:
-            input_embedding: The embedding vector of the input
-            
-        Returns:
-            bool: True if anomalous else False
-        """
+    def is_anomaly(self, input_embeddings):
         if self.faiss_index_ is None:
             raise ValueError("FAISS index not loaded")
-            
-        # Convert to right format (for FAISS)
-        input_vector = np.array(input_embedding, dtype=np.float32)
-        
-        # Find nearest neighbor distance using FAISS (note: the neighbor indices are not used)
-        distances, neighbor_indices = self.faiss_index_.search(input_vector, 1)
-        nearest_distance = distances[0][0]
-        
-        return nearest_distance > self.distance_threshold
+
+        input_array = np.array(input_embeddings, dtype=np.float32)
+
+        is_single = False
+        if input_array.ndim == 1:
+            input_array = input_array.reshape(1, -1)
+            is_single = True
+        elif input_array.ndim != 2:
+            raise ValueError("Input must be a 1D or 2D array-like structure")
+
+        distances, _ = self.faiss_index_.search(input_array, 4)
+        nearest_distances = distances[:, 0]
+        anomaly_flags = nearest_distances > self.distance_threshold
+
+        return anomaly_flags[0] if is_single else anomaly_flags.tolist()
     
 
         

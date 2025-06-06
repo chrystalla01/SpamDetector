@@ -7,10 +7,12 @@ from typing import Any, Dict, List, Literal, Type
 
 import cloudpickle
 import faiss
+import numpy as np
 from src.classifier.base import AbstractClassifier
 from src.database.data_split_database_connection import DataSplitDatabaseConnection
 from src.des.anomaly_detector import AnomalyDetector
 from src.common.abstract_singleton import AbstractSingleton
+from src.vectorizer.vectorizers import SBertEmbedder
 
 sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
@@ -89,36 +91,78 @@ class DESFactory(AbstractSingleton):
             self._load_albert()
         return self.bert # type: ignore
             
-    class EnsembleWrapper():
-        
-
-        def __init__(self, wrapped_ensemble, anomaly_detector = None):
+    class EnsembleWrapper:
+        def __init__(self, wrapped_ensemble, anomaly_detector=None):
             self.wrapped_ensemble = wrapped_ensemble
             self.anomaly_detector = anomaly_detector
-            
-        def predict(self, X, X_sbert=None):
-            #if self.anomaly_detector is not None:
-            #    
-            #    if X_sbert is None:
-            #    
-            #    for vec in X:
-            #    i
-#
-            #    preds = self._anomaly_detection(X, X_sbert=X_sbert)
-            #
-            #    if preds is not None:
-            #        return preds
-            #
-            return self.wrapped_ensemble.predict_proba(X, X_sbert=X_sbert)
-            
-        def predict_proba(self, X, X_sbert=None):
-            return self.wrapped_ensemble.predict_proba(X, X_sbert=X_sbert)
-        
-        def _anomaly_detection(self, X, X_sbert=None):
-            if self.anomaly_detector is not None:
-                albert = DESFactory()._get_albert()
-                if albert is not None:
-                    pass
+            self.albert = DESFactory()._get_albert() if anomaly_detector else None
+
+        def predict(self, X, X_sbert=None) -> np.ndarray:
+            if X_sbert is None:
+                X_sbert = SBertEmbedder().vectorize(X)
+
+            if not self.anomaly_detector:
+                return self.wrapped_ensemble.predict(X, X_sbert=X_sbert)
+
+            is_anomaly_flags = [
+                self.anomaly_detector.is_anomaly(x_sbert)
+                for x_sbert in X_sbert
+            ]
+
+            anomaly_indices = [i for i, flag in enumerate(is_anomaly_flags) if flag]
+            normal_indices = [i for i in range(len(X)) if i not in anomaly_indices]
+
+            # Split inputs
+            X_anomaly = [X[i] for i in anomaly_indices]
+            X_normal = [X[i] for i in normal_indices]
+            X_sbert_anomaly = [X_sbert[i] for i in anomaly_indices]
+            X_sbert_normal = [X_sbert[i] for i in normal_indices]
+
+            preds_anomaly = self.albert.predict(X_anomaly) if X_anomaly else []
+            preds_normal = self.wrapped_ensemble.predict(X_normal, X_sbert=X_sbert_normal) if X_normal else []
+
+            # Merge in original order
+            final_preds = [None] * len(X)
+            for idx, pred in zip(anomaly_indices, preds_anomaly):
+                final_preds[idx] = pred
+            for idx, pred in zip(normal_indices, preds_normal):
+                final_preds[idx] = pred
+
+            return np.asarray(final_preds)
+
+        def predict_proba(self, X, X_sbert=None) -> np.ndarray:
+            if X_sbert is None:
+                X_sbert = SBertEmbedder().vectorize(X)
+
+            if not self.anomaly_detector:
+                return self.wrapped_ensemble.predict_proba(X, X_sbert=X_sbert)
+
+            is_anomaly_flags = [
+                self.anomaly_detector.is_anomaly(x_sbert)
+                for x_sbert in X_sbert
+            ]
+
+            anomaly_indices = [i for i, flag in enumerate(is_anomaly_flags) if flag]
+            normal_indices = [i for i in range(len(X)) if i not in anomaly_indices]
+
+            # Split inputs
+            X_anomaly = [X[i] for i in anomaly_indices]
+            X_normal = [X[i] for i in normal_indices]
+            X_sbert_anomaly = [X_sbert[i] for i in anomaly_indices]
+            X_sbert_normal = [X_sbert[i] for i in normal_indices]
+
+            probas_anomaly = self.albert.predict_proba(X_anomaly) if X_anomaly else []
+            probas_normal = self.wrapped_ensemble.predict_proba(X_normal, X_sbert=X_sbert_normal) if X_normal else []
+
+            # Merge in original order
+            final_probas = [None] * len(X)
+            for idx, proba in zip(anomaly_indices, probas_anomaly):
+                final_probas[idx] = proba
+            for idx, proba in zip(normal_indices, probas_normal):
+                final_probas[idx] = proba
+
+            return np.asarray(final_probas)
+
     
     
     def _get_faiss_index(self):
