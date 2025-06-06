@@ -101,6 +101,7 @@ def sbert_classifier_region_of_competence():
     import numpy as np
     from sklearn.manifold import TSNE
     import matplotlib
+    import seaborn as sns
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from spam_detector.classifier.implementations.LightGBM.LightGBM import LightGBM
@@ -154,33 +155,27 @@ def sbert_classifier_region_of_competence():
     # Plot for each classifier
     Log().info("Plotting per-classifier correctness...")
     for clf_name, correctness in classifier_correctness.items():
-        plt.figure(figsize=(6, 5))
-
-        correct_mask = (correctness == 1)
-        incorrect_mask = (correctness == 0  )
-
-        plt.scatter(
-            X_tsne[correct_mask, 0], X_tsne[correct_mask, 1],
-            color='green', label='Correct', alpha=0.6
-            )
-
-        plt.scatter(
-            X_tsne[incorrect_mask, 0], X_tsne[incorrect_mask, 1],
-            color='red', label='Incorrect', alpha=0.6
-            )
-
+        plt.figure(figsize=(10, 6))
+        sns.scatterplot(
+            x=X_tsne[:, 0], y=X_tsne[:, 1],
+            hue=correctness,
+            palette={1: 'green', 0: 'red'},
+            legend='full',
+            alpha=0.6
+        )
         plt.title(f'Competence Region for {clf_name}')
         plt.xlabel('x')
         plt.ylabel('y')
-        plt.legend(title='Prediction Correctness')
+        plt.legend(title='Prediction Correctness', labels=['Correct', 'Incorrect'])
         plt.grid(True)
         plt.tight_layout()
-        #plt.show()
+        plt.show()
+
         plt.savefig(f"{clf_name}_region.png")
     
     Log().info("Plotting all classifier agreement heatmap...")
 
-    plt.figure(figsize=(8, 6))
+    plt.figure(figsize=(10, 6))
 
     scatter = plt.scatter(
         X_tsne[:, 0], X_tsne[:, 1],
@@ -204,6 +199,6 @@ def sbert_classifier_region_of_competence():
 if __name__ == "__main__":
     #tsne_sbert()
     #class_split_per_feature_metavoter()
-    #sbert_classifier_region_of_competence()
+    sbert_classifier_region_of_competence()
     #pca_metavoter()
     #tsne_metavoter()

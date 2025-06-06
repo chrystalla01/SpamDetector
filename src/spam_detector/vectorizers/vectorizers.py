@@ -11,7 +11,6 @@ from sklearn.exceptions import NotFittedError
 from sklearn.feature_extraction.text import CountVectorizer as CountVectorizerSK
 import string
 
-from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 from spam_detector.common.abstract_singleton import AbstractSingleton
 from spam_detector.util.debug import Log
 from spam_detector.util.paths import PathUtil
@@ -105,6 +104,7 @@ class CountVectorizer(AbstractFittableVectorizer, InterpretableVectorizerMixin):
         return super().get_embedding_length()
     
     def fit(self, X : List[Any] | np.ndarray) -> Self:
+        from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
         if getattr(self, "model_", None) is None:
             self.model_ = CountVectorizerSK(
                 ngram_range=(1, 2),

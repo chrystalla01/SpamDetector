@@ -117,6 +117,7 @@ if __name__ == "__main__":
     from skopt.space import Real, Categorical, Integer
     from spam_detector.classifier.trainer.pipeline import BayesianTextTrainerPipeline, SbertTrainerPipeline, CountTrainerPipeline
     
+    
     hyperparameter_space = [
         Integer(1, 40, name='n_estimators'),
         Integer(2, 40, prior='log-uniform', name='tree_size'),

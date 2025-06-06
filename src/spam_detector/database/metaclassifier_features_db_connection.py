@@ -27,9 +27,9 @@ class MetaclassifierFeaturesDatabaseConnection(AbstractSingleton):
         self.connection.commit()
         Log().debug("Setup meta feature table", self)
         
-    def add_feature_vector(self, vector : np.ndarray, label : int) -> None:
-        vector_str = json.dumps(vector.tolist())
-        self.cursor.execute('''INSERT INTO meta_features (meta_vector, label) VALUES (?, ?)''', (vector_str, str(label)))
+    def add_feature_vectors(self, feature_array : List[np.ndarray], label_array) -> None:
+        string_feature_array = [json.dumps(feature.tolist()) for feature in feature_array]
+        self.cursor.executemany('''INSERT INTO meta_features (meta_vector, label) VALUES (?, ?)''', (zip(string_feature_array, label_array.tolist())))
         self.connection.commit()
         
     def delete_feature_table(self) -> None:

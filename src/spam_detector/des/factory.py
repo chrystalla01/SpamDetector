@@ -201,7 +201,22 @@ class DESFactory(AbstractSingleton):
         return self._classifier_pool
         
     def _get_metavoter(self, des_type):
-        pass
+        metavoter = self.metavoters[des_type]
+        if metavoter is None:
+            if des_type == 'KNORA-BI':
+                metavoter = MetavoterKNORABI().load()
+                self.metavoters[des_type] = metavoter
+            elif des_type == 'KNORA-E':
+                metavoter = MetavoterKNORAE().load()
+                self.metavoters[des_type] = metavoter
+            elif des_type == 'KNORA-U':
+                metavoter = MetavoterKNORAU().load()
+                self.metavoters[des_type] = metavoter
+            elif des_type == 'META-DES':
+                metavoter = MetavoterMETADES().load()
+                self.metavoters[des_type] = metavoter
+            Log().debug(f"Loaded {des_type} metavoter")
+        return metavoter
     
     def _load_metades_classifier(self):
         with open(PathUtil().get_pickle_file_path("metades_clf"), 'rb') as f:
@@ -230,7 +245,7 @@ class DESFactory(AbstractSingleton):
         return self.anomaly_detector
     
         
-    def _create_des(self, des_cls:Type[BaseDES], type: str, k: int = 3,voting: Literal['weighted', 'majority', 'meta'] = 'weighted', anomaly_detection: bool = False, DFP: bool = False) -> BaseDES:
+    def _create_des(self, des_cls:Type[BaseDES], des_type: str, k: int = 3,voting: Literal['weighted', 'majority', 'meta'] = 'weighted', anomaly_detection: bool = False, DFP: bool = False) -> BaseDES:
         mode_deslib = None
         voting_deslib = None
         metavoter = None
@@ -246,7 +261,7 @@ class DESFactory(AbstractSingleton):
         elif voting == 'meta':
             mode_deslib = 'selection'
             voting_deslib = 'meta'
-            metavoter = self._get_metavoter(type)
+            metavoter = self._get_metavoter(des_type)
             
         ensemble = des_cls(
             pool_classifiers=self._get_classifier_pool(), #static
@@ -269,7 +284,7 @@ class DESFactory(AbstractSingleton):
         timer = Timer()
         timer.start("KNORA-U creation")
         
-        ensemble = self._create_des(des_cls = KNORAU, type="KNORA-U", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
+        ensemble = self._create_des(des_cls = KNORAU, des_type="KNORA-U", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
         
         if anomaly_detection:
             anomaly_detector = self._get_anomaly_detector()
@@ -285,7 +300,7 @@ class DESFactory(AbstractSingleton):
         
         timer = Timer()
         timer.start("KNORA-BI creation")
-        ensemble = self._create_des(des_cls = KNORABI, type="KNORA-BI", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
+        ensemble = self._create_des(des_cls = KNORABI, des_type="KNORA-BI", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
         
         if anomaly_detection:
             anomaly_detector = self._get_anomaly_detector()
@@ -300,7 +315,7 @@ class DESFactory(AbstractSingleton):
         
         timer = Timer()
         timer.start("KNORA-E creation")
-        ensemble = self._create_des(des_cls = KNORAE, type="KNORA-E", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
+        ensemble = self._create_des(des_cls = KNORAE, des_type="KNORA-E", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
         
         if anomaly_detection:
             anomaly_detector = self._get_anomaly_detector()
@@ -316,7 +331,7 @@ class DESFactory(AbstractSingleton):
         
         timer = Timer()
         timer.start("META-DES creation")
-        ensemble = self._create_des(des_cls = METADES, type="META-DES", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
+        ensemble = self._create_des(des_cls = METADES, des_type="META-DES", k=k, DFP=DFP, anomaly_detection=anomaly_detection)
         
         if anomaly_detection:
             anomaly_detector = self._get_anomaly_detector()

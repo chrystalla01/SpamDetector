@@ -5,12 +5,9 @@ import pickle
 import sys
 from types import ModuleType
 from typing import Any, Dict, List
-#from spam_detector.classifier.implementations.LogisticRegression.logistic_regression import LogisticRegression
-from spam_detector.classifier.base import AbstractClassifier
-from spam_detector.common.abstract_singleton import AbstractSingleton
-from spam_detector.util.debug import Log
-
-from spam_detector.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
+from spam_detector.classifier import AbstractClassifier
+from spam_detector.common import AbstractSingleton
+from spam_detector.util import Log
 import os
 import importlib
 import traceback

@@ -6,7 +6,6 @@ from sklearn.metrics import (
 
 from spam_detector.util.debug import Log
 
-
 def plot_confusion_matrix(y_true, y_pred, labels=None, title="Confusion Matrix"):
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=labels)
@@ -14,7 +13,6 @@ def plot_confusion_matrix(y_true, y_pred, labels=None, title="Confusion Matrix")
     plt.title(title)
     plt.show()
     
-
 def plot_roc_curve(y_true, y_score, n_classes=None, title="ROC Curve"):
     # y_score: output of predict_proba or decision_function
     if n_classes is None:
@@ -35,7 +33,6 @@ def plot_roc_curve(y_true, y_score, n_classes=None, title="ROC Curve"):
     plt.title(title)
     plt.legend(loc="lower right")
     plt.show()
-    
     
 def print_classification_metrics(y_true, y_pred):
     acc = accuracy_score(y_true, y_pred)
