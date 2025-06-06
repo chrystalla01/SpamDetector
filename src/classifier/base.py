@@ -191,10 +191,10 @@ class AbstractClassifier(ClassifierMixin, BaseEstimator, ABC, Generic[T]):
         with open(self._serialized_file_path, 'wb') as f:
             cloudpickle.dump(self, f)
         return True
-            
-    def add_prediction_info(self, predicted_label : bool, actual_label : bool) -> None:
+
+    def add_prediction_info(self, predicted_labels, actual_labels) -> None:
         self._init_db_connection()
-        self.performance_database_connection_.add_prediction_info(predicted_label, actual_label, True if predicted_label == actual_label else False)
+        self.performance_database_connection_.add_prediction_info(predicted_labels, actual_labels, [True if p == a else False for p, a in zip(predicted_labels, actual_labels)])
         
     def clear_previous_prediction_info(self) -> None:
         self._init_db_connection()

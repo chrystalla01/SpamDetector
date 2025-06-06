@@ -76,24 +76,17 @@ class AbstractPipeline(ABC):
         """Do any custom training logic - like an optimizer or skip optimizer entirely
         """
         pass
-    
+
     def _predict_on_all(self) -> None:
         Log().info("Gathering and writing classifier performance data...", self)
         # Drops existing table
         self.classifier.clear_previous_prediction_info()
-        
-        X_all, y_all = getattr(self, "X_all"), getattr(self, "y_all")
-        
-        # Predict for each datapoint ant write to database (maintains original data order from embedding db)
-        for x, y in zip(X_all, y_all):
-            # Skip reshape if x is a string (raw email)
-            if isinstance(x, str):
-                result = self.classifier.predict([x])
-            else:
-                x = x.reshape(1, -1)
-                result = self.classifier.predict(x)
-            self.classifier.add_prediction_info(True if result[0] == 1 else False, True if y == 1 else False)
 
+        X_all, y_all = getattr(self, "X_all"), getattr(self, "y_all")
+
+        y_pred = self.classifier.predict(X_all)
+
+        self.classifier.add_prediction_info(y_pred, y_all)
         
 class AbstractDataLoader(ABC):
     

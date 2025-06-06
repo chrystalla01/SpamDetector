@@ -25,11 +25,12 @@ class ClassifierPerformanceDatabaseConnection():
             predicted_correctly BOOLEAN
         )''')
         self.connection.commit()
-    
-    def add_prediction_info(self, predicted_label : bool, actual_label : bool, predicted_correctly : bool) -> None:
-        self.cursor.execute('''
-        INSERT INTO trained_classifier_performance (predicted_label, actual_label, predicted_correctly) VALUES (?, ?, ?)
-        ''', (predicted_label, actual_label, predicted_correctly))
+
+    def add_prediction_info(self, predicted_labels, actual_labels, predicted_correctly) -> None:
+        self.cursor.executemany('''
+            INSERT INTO trained_classifier_performance (predicted_label, actual_label, predicted_correctly)
+            VALUES (?, ?, ?)
+        ''', zip(predicted_labels, actual_labels, predicted_correctly))
         self.connection.commit()
     
     def clear_previous_prediction_info(self) -> None:
