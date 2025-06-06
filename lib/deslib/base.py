@@ -46,9 +46,9 @@ class BaseDS(BaseEstimator, ClassifierMixin):
     @abstractmethod
     def __init__(self, pool_classifiers=None, k=7, DFP=False, with_IH=False,
                  safe_k=None, IH_rate=0.30, needs_proba=False,
-                 random_state=None, knn_classifier='knn',
+                 random_state=None, knn_classifier='knn', faiss_index=None,
                  knn_metric='minkowski', DSEL_perc=0.5, knne=False, n_jobs=-1,
-                 voting=None, metavoter=None, mode=None, knn_options=None):
+                 voting=None, metavoter=None, mode=None):
 
         self.pool_classifiers = pool_classifiers
         self.k = k
@@ -67,7 +67,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         self.metavoter = metavoter
         self.mode = mode
 
-        self.knn_options = knn_options if knn_options is not None else {}
+        self.faiss_index=faiss_index
 
         # Check optional dependency
         if knn_classifier == 'faiss' and not faiss_knn_wrapper.is_available():
@@ -406,7 +406,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
         # predict with IH
         if ind_disagreement.size:
             distances, ind_ds_classifier, neighbors = self._IH_prediction(
-                    X, ind_disagreement, probas, is_proba=True)
+                    self._convert_data(X, "SBERTVector"), ind_disagreement, probas, is_proba=True)
             # Predict with DS - Check if there are still samples to be labeled.
             if ind_ds_classifier.size:
                 DFP_mask = self._get_DFP_mask(neighbors)
@@ -652,7 +652,6 @@ class BaseDS(BaseEstimator, ClassifierMixin):
             raise ValueError('"knn_metric" should be one of the following '
                              '["minkowski", "mahalanobis"]')
 
-        # All data is numerical now, so standard KNN setup
         if self.knn_classifier is None or self.knn_classifier in ['knn',
                                                                   'sklearn']:
             knn_class = functools.partial(KNeighborsClassifier,
@@ -666,7 +665,7 @@ class BaseDS(BaseEstimator, ClassifierMixin):
                 faiss_knn_wrapper.FaissKNNClassifier,
                 n_jobs=self.n_jobs, 
                 algorithm="brute", 
-                **self.knn_options)
+                faiss_index=self.faiss_index)
         elif callable(self.knn_classifier):
             knn_class = self.knn_classifier
         else:

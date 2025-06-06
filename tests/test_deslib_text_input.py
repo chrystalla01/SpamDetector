@@ -19,7 +19,6 @@ from src.classifier.implementations.XGBoost.XGBoost import XGBoost
 from src.classifier.implementations.SVM.SVM import SVM
 from src.classifier.implementations.RandomForest.RandomForest import RandomForest
 from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
-from src.classifier.implementations.MetaClassifier.MetaClfLightGBM import MetaClassifierLightGBM
 from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import RuleBasedLinkClassifier
 from src.classifier.implementations.LSTM.LSTM import LSTMClassifier
 from sklearn.utils import shuffle

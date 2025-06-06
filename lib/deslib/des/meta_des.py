@@ -7,10 +7,13 @@
 import warnings
 
 import numpy as np
+from sklearn.utils.validation import check_random_state
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.neighbors import KNeighborsClassifier
 
 from deslib.des.base import BaseDES
+
+from src.util.debug import Log
 
 
 class METADES(BaseDES):
@@ -156,7 +159,7 @@ class METADES(BaseDES):
                  DFP=False, with_IH=False, safe_k=None, IH_rate=0.30,
                  random_state=None, knn_classifier='knn', knne=False,
                  knn_metric='minkowski', DSEL_perc=0.5, n_jobs=-1,
-                 voting='hard',metavoter=None, knn_options=None):
+                 voting='hard',metavoter=None, faiss_index=None):
 
         super(METADES, self).__init__(pool_classifiers=pool_classifiers,
                                       k=k,
@@ -174,7 +177,7 @@ class METADES(BaseDES):
                                       n_jobs=n_jobs,
                                       voting=voting,
                                       metavoter=metavoter,
-                                      knn_options=knn_options)
+                                      faiss_index=faiss_index)
         if pool_classifiers is None:
             pool_classifiers = []
         elif pool_classifiers is ...:  # Check for ellipsis
@@ -184,8 +187,86 @@ class METADES(BaseDES):
         self.Kp = Kp
         self.Hc = Hc
         self.selection_threshold = selection_threshold
+        
+    def fit(self, X, y, X_sbert = None):
+        """Prepare the DS model by setting the KNN algorithm and
+        pre-processing the information required to apply the DS
+        methods
 
-    def fit(self, X, y):
+        Parameters
+        ----------
+        X : array of shape (n_samples, n_features) or array of strings
+            The input data.
+
+        y : array of shape (n_samples)
+            class labels of each example in X.
+
+        Returns
+        -------
+        self
+        """
+        self.random_state_ = check_random_state(self.random_state)
+            
+        # Maintain a reference to original strings (required for gathering classifier pool predictions), and covert them to sbert vectors (required for competency search)
+        self.X_str = X
+        # Handling for strings
+        self.X_str = X
+        if X_sbert is not None:
+            self.X_sbert = X_sbert
+            
+        X = self._convert_data(X, "SBERTVector")
+        
+        X, y = self._validate_data(
+            X,
+            y,
+            accept_sparse="csr",
+            dtype=np.float64,
+            order="C",
+            accept_large_sparse=False,
+        )
+        self.n_features_ = X.shape[1]
+
+        if self.pool_classifiers is None:
+            #X_dsel, y_dsel = self._fit_pool_classifiers(X, y)
+            raise ValueError("'pool_classifiers' is None. Please provide a list of trained scikit-learn classifiers.")
+        else:
+            self._check_base_classifier_fitted()
+            self.pool_classifiers_ = self.pool_classifiers
+            X_dsel = X
+            X_dsel_str = self.X_str
+            y_dsel = y
+
+        self.n_classifiers_ = len(self.pool_classifiers_)
+        # allow base models with feature subspaces.
+        if hasattr(self.pool_classifiers_, "estimators_features_"):
+            self.estimator_features_ = \
+                np.array(self.pool_classifiers_.estimators_features_)
+        else:
+            # Now everything is numerical data
+            indices = np.arange(X.shape[1])
+            self.estimator_features_ = np.tile(indices,
+                                               (self.n_classifiers_, 1))
+
+        # check if the input parameters are correct.
+        self._setup_label_encoder(y)
+        y_dsel = self.enc_.transform(y_dsel)
+        self._set_dsel(X_dsel, X_dsel_str, y_dsel)
+        self._set_region_of_competence_algorithm(X_dsel)
+        self._validate_parameters()
+
+        self.roc_algorithm_.fit(X_dsel, y_dsel)
+        self.BKS_DSEL_ = self._predict_base(self.DSEL_data_str_)
+        self.DSEL_processed_ = self.BKS_DSEL_ == y_dsel[:, np.newaxis]
+        
+        self.fit_metades(X, y, X_sbert=X_sbert)
+        
+        self.X_sbert = None
+        self.X_count_vector = None
+        self.X_str = None
+
+        return self
+
+    def fit_metades(self, X, y, X_sbert = None):
         """Prepare the DS model by setting the KNN algorithm and
         pre-processing the information required to apply the DS
         method.
@@ -206,7 +287,7 @@ class METADES(BaseDES):
         -------
         self
         """
-        super(METADES, self).fit(X, y)
+        #self.fit_super(X, y, X_sbert=X_sbert)
 
         if self.n_classes_ == 1:
             raise ValueError(
@@ -217,7 +298,7 @@ class METADES(BaseDES):
         # Check if the base classifier is able to estimate probabilities
         self._check_predict_proba()
 
-        self.dsel_scores_ = self._predict_proba_base(self.DSEL_data_)
+        self.dsel_scores_ = self._predict_proba_base(self.DSEL_data_str_)
 
         # Reshape DSEL_scores as a 2-D array for nearest neighbor calculations
         dsel_output_profiles = self.dsel_scores_.reshape(self.n_samples_,
@@ -242,6 +323,8 @@ class METADES(BaseDES):
 
         # set the number of meta-features
         self.n_meta_features_ = (self.k_ * 2) + self.Kp_ + 2
+        
+        Log().debug("Finished meta-classifier training", self)
 
         return self
 
