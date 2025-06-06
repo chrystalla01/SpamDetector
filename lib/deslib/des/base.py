@@ -28,7 +28,7 @@ class BaseDES(BaseDS):
                  safe_k=None, IH_rate=0.30, mode='selection', voting='hard', metavoter=None,
                  needs_proba=False, random_state=None,
                  knn_classifier='knn', knn_metric='minkowski', knne=False,
-                 DSEL_perc=0.5, n_jobs=-1, knn_options=None):
+                 DSEL_perc=0.5, n_jobs=-1, faiss_index=None):
 
         super(BaseDES, self).__init__(pool_classifiers=pool_classifiers,
                                       k=k,
@@ -43,7 +43,7 @@ class BaseDES(BaseDS):
                                       knne=knne,
                                       DSEL_perc=DSEL_perc, 
                                       n_jobs=n_jobs,
-                                      knn_options=knn_options,
+                                      faiss_index=faiss_index,
                                       voting=voting, metavoter=metavoter)
         self.mode = mode
         

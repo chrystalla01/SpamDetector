@@ -5,8 +5,11 @@
 # License: BSD 3 clause
 
 import os
+from typing import Type
 import numpy as np
 from sklearn.utils.validation import check_is_fitted
+
+from src.util.debug import Log
 
 
 def is_available():
@@ -66,14 +69,14 @@ class FaissKNNClassifier:
                  n_neighbors=5,
                  n_jobs=None,
                  algorithm='brute',
-                 index_file_path=None,
+                 faiss_index=None,
                  n_cells=100,
                  n_probes=1):
 
         self.n_neighbors = n_neighbors
         self.n_jobs = n_jobs
         self.algorithm = algorithm
-        self.index_file_path = index_file_path
+        self.faiss_index = faiss_index
         self.n_cells = n_cells
         self.n_probes = n_probes
 
@@ -144,8 +147,8 @@ class FaissKNNClassifier:
 
         X = np.atleast_2d(X).astype(np.float32)
         #DEBUGGING!
-        print("DEBUG: Query shape:", X.shape)
-        print("DEBUG: FAISS index dimension:", self.index_.d)
+        #print("DEBUG: Query shape:", X.shape)
+        #print("DEBUG: FAISS index dimension:", self.index_.d)
         dist, idx = self.index_.search(X, n_neighbors)
         if return_distance:
             return dist, idx
@@ -190,17 +193,14 @@ class FaissKNNClassifier:
         X = np.ascontiguousarray(X)
         d = X.shape[1]  # dimensionality of the feature vector
         
-        # If index_path is provided, try to load existing index
-        if self.index_file_path is not None and os.path.exists(self.index_file_path):
-            self.index_ = self.faiss.read_index(self.index_file_path)
+        if self.faiss_index is not None:
+            self.index_ = self.faiss_index
+            Log().debug("Using pre-loaded FAISS index", self)
         else:
             self._prepare_knn_algorithm(X, d)
             self.index_.add(X)
-            # Save index if path is provided
-            if self.index_file_path is not None:
-                os.makedirs(os.path.dirname(self.index_file_path), exist_ok=True)
-                self.faiss.write_index(self.index_, self.index_file_path)
-        
+            Log().debug("Built new FAISS index", self)
+    
         self.y_ = y
         self.n_classes_ = np.unique(y).size
         return self

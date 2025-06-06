@@ -15,9 +15,6 @@ from lib.deslib.des.knora_e import KNORAE
 from lib.deslib.des.knora_u import KNORAU
 from lib.deslib.des.knora_bi import KNORABI
 from lib.deslib.des.meta_des import METADES
-from lib.deslib.util.faiss_knn_wrapper import FaissKNNClassifier
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from src.classifier.classifier_manager import ClassifierManager
 from src.classifier.implementations.LightGBM.LightGBM import LightGBM
 from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
 from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
@@ -30,7 +27,6 @@ FAISS_INDICES = {
     'brute_2': '19zuPp1ymwqF8NcdhDBCqv9c8LnXuxuQ6',
     'metades_5': '12yzlwoZcs9t8nstMWKF24Izw54x2MVBU',
     'bi_3': '1jQpvE8ZPX7cdZMr5EZ93cx8u7lmB3Ie2'
-
 }   
 
 def load_training_data():
@@ -79,11 +75,6 @@ def load_classifiers():
         "NaiveBayes": NaiveBayes().load(),
         "LogisticRegression": LogisticRegression().load()
     }
-    
-    albert = load_albert()
-    if albert is not None:
-        classifiers["ALBERT"] = albert
-        Log().info("Added ALBERT classifier to the pool")
     
     return classifiers
 
@@ -157,7 +148,7 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
     from src.vectorizer.vectorizers import SBertEmbedder
     vectorizer = SBertEmbedder()
     email_vector = vectorizer.vectorize(non_embedded_email)
- 
+    
     X_train, y_train = load_training_data()
     if X_train is None or y_train is None:
         return {
@@ -205,7 +196,7 @@ def classify_email(non_embedded_email, k=3, voting_mechanism='hard', des_version
        if not clf.__sklearn_is_fitted__():
            clf.fit(X_train, y_train)
        fitted_classifiers.append(clf)
-    
+
     if len(fitted_classifiers) < 2:
         raise ValueError(f"Need at least 2 classifiers for DES but only have {len(fitted_classifiers)}")
     

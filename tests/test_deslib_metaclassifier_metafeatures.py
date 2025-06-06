@@ -17,7 +17,7 @@ from src.classifier.implementations.SVM.SVM import SVM
 from src.classifier.implementations.RandomForest.RandomForest import RandomForest
 from src.classifier.implementations.OneClassSVM.OneClassSVM import OneClassSVM
 from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
-from src.classifier.implementations.MetaClassifier.MetaClfLightGBM import MetaClassifierLightGBM
+from classifier.implementations.MetaClassifier.MetaClassifier import MetaClassifierLightGBM
 from src.util.debug import Log
 
 X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bound=44400, upper_bound=44500)

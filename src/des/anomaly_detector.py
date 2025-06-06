@@ -1,8 +1,10 @@
 import numpy as np
 import faiss
 
+from src.classifier.base import AbstractClassifier
+
 class AnomalyDetector:
-    def __init__(self, distance_threshold=1.0):
+    def __init__(self, faiss_index, distance_threshold=1.0):
         """
         Anomaly email detector based on distance to nearest neighbors from dataset.
         
@@ -11,33 +13,28 @@ class AnomalyDetector:
                               nearest neighbor, it's considered anomalous
         """
         self.distance_threshold = distance_threshold
-        self.faiss_index_ = None
-        
-    def load_index(self, index_path):
-        """Load existing FAISS index."""
-        self.faiss_index_ = faiss.read_index(index_path)
-        
-    def is_anomaly(self, input_embedding):
-        """
-        Check if input is anomalous based just on distance threshold.
-        
-        Args:
-            input_embedding: The embedding vector of the input
-            
-        Returns:
-            bool: True if anomalous else False
-        """
+        self.faiss_index_ = faiss_index
+
+    def is_anomaly(self, input_embeddings):
         if self.faiss_index_ is None:
             raise ValueError("FAISS index not loaded")
-            
-        # Convert to right format (for FAISS)
-        input_vector = np.array(input_embedding, dtype=np.float32).reshape(1, -1)
-        
-        # Find nearest neighbor distance using FAISS (note: the neighbor indices are not used)
-        distances, neighbor_indices = self.faiss_index_.search(input_vector, 1)
-        nearest_distance = distances[0][0]
-        
-        return nearest_distance > self.distance_threshold
+
+        input_array = np.array(input_embeddings, dtype=np.float32)
+
+        is_single = False
+        if input_array.ndim == 1:
+            input_array = input_array.reshape(1, -1)
+            is_single = True
+        elif input_array.ndim != 2:
+            raise ValueError("Input must be a 1D or 2D array-like structure")
+
+        distances, _ = self.faiss_index_.search(input_array, 4)
+        nearest_distances = distances[:, 0]
+        anomaly_flags = nearest_distances > self.distance_threshold
+
+        return anomaly_flags[0] if is_single else anomaly_flags.tolist()
+    
+
         
     def get_distance_to_nearest(self, input_embedding):
         """Get actual distance to nearest neighbor for finding the optimal threshold."""
