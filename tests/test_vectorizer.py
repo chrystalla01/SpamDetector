@@ -1,9 +1,9 @@
 from typing import Any, List
 import numpy as np
 
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from src.vectorizer.vectorizers import CountVectorizer, SBertEmbedder, TfidfNgramVectorizer
-from src.util.debug import Log
+from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from spam_detector.vectorizers.vectorizers import CountVectorizer, SBertEmbedder, TfidfNgramVectorizer
+from spam_detector.util.debug import Log
 
 def test_SBERT(text : str) -> np.ndarray:
     return SBertEmbedder().vectorize(text)

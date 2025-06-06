@@ -2,7 +2,7 @@ import pytest
 import numpy as np
 from scipy.sparse import csr_matrix
 
-from src.classifier.base import AbstractClassifier
+from spam_detector.classifier.base import AbstractClassifier
 
 # Minimal concrete subclass for testing
 class DummyClassifier(AbstractClassifier):

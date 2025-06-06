@@ -8,22 +8,22 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '../lib'))
 
 import numpy as np
 from lib.deslib.des.knora_e import KNORAE
-from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
-from src.classifier.implementations.LightGBM.LightGBM import LightGBM
-from src.classifier.implementations.QDA.QDA import QDA
-from src.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from src.database.data_split_database_connection import DataSplitDatabaseConnection
-from src.classifier.implementations.MLP.MLP import MLP
-from src.classifier.implementations.XGBoost.XGBoost import XGBoost
-from src.classifier.implementations.SVM.SVM import SVM
-from src.classifier.implementations.RandomForest.RandomForest import RandomForest
-from src.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
-from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import RuleBasedLinkClassifier
-from src.classifier.implementations.LSTM.LSTM import LSTMClassifier
+from spam_detector.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
+from spam_detector.classifier.implementations.LightGBM.LightGBM import LightGBM
+from spam_detector.classifier.implementations.QDA.QDA import QDA
+from spam_detector.classifier.implementations.NaiveBayes.NaiveBayes import NaiveBayes
+from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from spam_detector.database.data_split_database_connection import DataSplitDatabaseConnection
+from spam_detector.classifier.implementations.MLP.MLP import MLP
+from spam_detector.classifier.implementations.XGBoost.XGBoost import XGBoost
+from spam_detector.classifier.implementations.SVM.SVM import SVM
+from spam_detector.classifier.implementations.RandomForest.RandomForest import RandomForest
+from spam_detector.classifier.implementations.ExtraTrees.ExtraTrees import ExtraTrees
+from spam_detector.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import RuleBasedLinkClassifier
+from spam_detector.classifier.implementations.LSTM.LSTM import LSTMClassifier
 from sklearn.utils import shuffle
 
-from src.util.debug import Log
+from spam_detector.util.debug import Log
 
 X_dsel, y_dsel = DataSplitDatabaseConnection().get_dsel_strings_labels()
 X_test, y_test = DataSplitDatabaseConnection().get_global_test_strings_labels()

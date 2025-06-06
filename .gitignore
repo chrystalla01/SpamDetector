@@ -34,3 +34,6 @@ ENV/
 
 # FAISS indices
 faiss_indices/
+
+# plots/tables
+data/plots/

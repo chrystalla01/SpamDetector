@@ -1,5 +1,5 @@
 import unittest
-from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import LinkSourceAnalyzer
+from spam_detector.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import LinkSourceAnalyzer
 
 class TestLinkSourceAnalyzer(unittest.TestCase):
     

@@ -2,8 +2,8 @@ import os
 import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "team15")))
 
-from src.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import RuleBasedLinkClassifier
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from spam_detector.classifier.implementations.LinkSourceAnalyzer.LinkSourceAnalyzer import RuleBasedLinkClassifier
+from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
 import numpy as np
 
 

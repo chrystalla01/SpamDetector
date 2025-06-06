@@ -1,7 +1,7 @@
 
 
-from src.classifier.classifier_manager import ClassifierManager
-from src.util.debug import Log
+from spam_detector.classifier.classifier_manager import ClassifierManager
+from spam_detector.util.debug import Log
 
 
 def test_load_classifiers():

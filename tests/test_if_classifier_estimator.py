@@ -2,11 +2,11 @@ from typing import Dict
 from sklearn.utils.estimator_checks import check_estimator
 from sklearn.base import BaseEstimator
 
-from src.classifier.implementations.RuleBased.RuleBased import RuleBased
-from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
-from src.classifier.base import AbstractClassifier
-from src.classifier.classifier_manager import ClassifierManager
-from src.util.debug import Log
+from spam_detector.classifier.implementations.RuleBased.RuleBased import RuleBased
+from spam_detector.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
+from spam_detector.classifier.base import AbstractClassifier
+from spam_detector.classifier.classifier_manager import ClassifierManager
+from spam_detector.util.debug import Log
 
 def check_is_sklearn_estimator(estimator_instance: BaseEstimator):
     """Checks if the object is a valid sklearn estimator."""

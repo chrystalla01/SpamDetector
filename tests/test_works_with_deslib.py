@@ -7,10 +7,10 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '../lib'))
 
 import numpy as np
 from lib.deslib.des.knora_e import KNORAE
-from src.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
-from src.classifier.implementations.LightGBM.LightGBM import LightGBM
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from src.util.debug import Log
+from spam_detector.classifier.implementations.LogisticRegression.LogisticRegression import LogisticRegression
+from spam_detector.classifier.implementations.LightGBM.LightGBM import LightGBM
+from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from spam_detector.util.debug import Log
 
 X, y = EmbeddingsDatabaseConnection().get_sbert_vectors_labels_in_range(lower_bound=44400, upper_bound=44500)
 

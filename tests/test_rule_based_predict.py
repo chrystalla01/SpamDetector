@@ -1,9 +1,9 @@
 
 
 import numpy as np
-from src.classifier.implementations.RuleBased.RuleBased import RuleBased
-from src.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from src.util.debug import Log
+from spam_detector.classifier.implementations.RuleBased.RuleBased import RuleBased
+from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from spam_detector.util.debug import Log
 from scipy.sparse import csr_matrix
 
 
