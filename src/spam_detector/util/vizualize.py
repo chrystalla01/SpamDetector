@@ -9,9 +9,10 @@ from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.model_selection import train_test_split
 
 from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from spam_detector.classifier.implementations.MetaClassifier.MetaClassifier import MetaClassifier
+from spam_detector.classifier.implementations import MetavoterKNORAE
 from spam_detector.database.metaclassifier_features_db_connection import MetaclassifierFeaturesDatabaseConnection
 from spam_detector.util.debug import Log
+from spam_detector.util.paths import PathUtil
 
 def load_metavoter_data():
     _metavoter_db = MetaclassifierFeaturesDatabaseConnection()
@@ -38,6 +39,10 @@ def load_sbert_data():
 
 def tsne_sbert():
     from sklearn.manifold import TSNE
+    import matplotlib
+    import seaborn as sns
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
     
     X_all, y_all= load_sbert_data()
 
@@ -49,17 +54,22 @@ def tsne_sbert():
     plt.title("t-SNE of SBERT Embeddings")
     plt.colorbar(label="Class")
     plt.show()
+    plt.savefig(f"{PathUtil().get_new_plots_dir_path()}/TSNE-sbert-embeddings.png")
     
     gc.collect()
     
 def pca_metavoter():
+    import matplotlib
+    import seaborn as sns
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
     
     X_all, y_all = load_metavoter_data()
 
     X_reduced = PCA(n_components=2).fit_transform(X_all)
     plt.scatter(X_reduced[:,0], X_reduced[:,1], c=y_all)
     plt.title("Meta-feature distribution")
-    plt.show()
+    plt.savefig(f"{PathUtil().get_new_plots_dir_path()}/PCA_metafeatures.png")
     
     gc.collect()
     
@@ -75,24 +85,28 @@ def tsne_metavoter():
     plt.scatter(X_tsne[:, 0], X_tsne[:, 1], c=y_all, cmap='coolwarm', alpha=0.7)
     plt.title("t-SNE of Meta-Features")
     plt.colorbar(label="Class")
-    plt.show()
+    plt.savefig(f"{PathUtil().get_new_plots_dir_path()}/TSNE_metafeatures.png")
     
     gc.collect()
     
 def class_split_per_feature_metavoter():
     import pandas as pd
+    import matplotlib
     import seaborn as sns
+    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     
     X_all, y_all = load_metavoter_data()
 
     df = pd.DataFrame(X_all)
     df['label'] = y_all
+    
+    path = PathUtil().get_new_plots_dir_path()
 
     for col in df.columns[:-1]:
         sns.boxplot(x='label', y=col, data=df)
         plt.title(f'Feature {col} by Class')
-        plt.show()
+        plt.savefig(f"{path}/ClassSPlitPerFeatureMetavoter{col}.png")
     
 def sbert_des_ensemble_region_of_competence():
     pass
@@ -171,7 +185,7 @@ def sbert_classifier_region_of_competence():
         plt.tight_layout()
         plt.show()
 
-        plt.savefig(f"{clf_name}_region.png")
+        plt.savefig(f"{PathUtil().get_new_plots_dir_path()}/{clf_name}_region.png")
     
     Log().info("Plotting all classifier agreement heatmap...")
 
@@ -194,11 +208,11 @@ def sbert_classifier_region_of_competence():
     plt.grid(True)
     plt.tight_layout()
     #plt.show()
-    plt.savefig(f"agreement_region.png")
+    plt.savefig(f"{PathUtil().get_new_plots_dir_path()}/correctness_region.png")
     
 if __name__ == "__main__":
     #tsne_sbert()
-    #class_split_per_feature_metavoter()
-    sbert_classifier_region_of_competence()
-    #pca_metavoter()
-    #tsne_metavoter()
+    class_split_per_feature_metavoter()
+    #sbert_classifier_region_of_competence()
+    pca_metavoter()
+    tsne_metavoter()
