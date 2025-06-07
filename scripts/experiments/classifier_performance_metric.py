@@ -1,18 +1,6 @@
 
 import gc
 
-from spam_detector.classifier.implementations import LogisticRegression
-from spam_detector.classifier.implementations import LightGBM
-from spam_detector.classifier.implementations import QDA
-from spam_detector.classifier.implementations import MLP
-from spam_detector.classifier.implementations import XGBoost
-from spam_detector.classifier.implementations import SVM
-from spam_detector.classifier.implementations import RandomForest
-from spam_detector.classifier.implementations import ExtraTrees
-from spam_detector.classifier.implementations import RuleBasedLinkClassifier
-from spam_detector.classifier.implementations import RuleBased
-from spam_detector.classifier.implementations import LSTM
-from spam_detector.classifier.implementations import NaiveBayes
 from spam_detector.classifier.implementations import BERT
 
 from spam_detector.database import DataSplitDatabaseConnection
