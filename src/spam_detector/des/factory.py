@@ -17,11 +17,11 @@ from spam_detector.vectorizers.vectorizers import SBertEmbedder
 #sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
 # DES ensembles from DESLIB
-from deslib.des.knora_e import KNORAE
-from deslib.des.knora_u import KNORAU
-from deslib.des.knora_bi import KNORABI
-from deslib.des.meta_des import METADES
-from deslib.des.base import BaseDES
+from deslib.des import KNORAE
+from deslib.des import KNORAU
+from deslib.des import KNORABI
+from deslib.des import METADES
+from deslib.des import BaseDES
 
 # Our Classifiers
 from spam_detector.classifier.implementations import LogisticRegression
@@ -170,7 +170,6 @@ class DESFactory(AbstractSingleton):
 
             return np.asarray(final_probas)
 
-    
     
     def _get_faiss_index(self):
         if self.faiss_index is None:

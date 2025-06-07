@@ -4,7 +4,7 @@ from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score, classification_report
 )
 
-from spam_detector.util.debug import Log
+from spam_detector.util import Log
 
 def plot_confusion_matrix(y_true, y_pred, labels=None, title="Confusion Matrix"):
     cm = confusion_matrix(y_true, y_pred, labels=labels)
@@ -44,4 +44,4 @@ def print_classification_metrics(y_true, y_pred):
     Log().info(f"Recall   : {rec:.3f}")
     Log().info(f"F1-score : {f1:.3f}")
     Log().info("\nFull classification report:\n")
-    print(classification_report(y_true, y_pred, zero_division=0))
+    Log().info(classification_report(y_true, y_pred, zero_division=0))
