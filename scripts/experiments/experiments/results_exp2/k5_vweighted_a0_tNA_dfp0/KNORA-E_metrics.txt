@@ -1,0 +1,18 @@
+Algorithm: KNORA-E
+Accuracy: 0.9831
+Precision: 0.9847
+Recall: 0.9823
+F1 Score: 0.9835
+ROC AUC: 0.9960
+False Positive Rate: 0.0161
+False Negative Rate: 0.0177
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.98      0.98      0.98      7804
+           1       0.98      0.98      0.98      8258
+
+    accuracy                           0.98     16062
+   macro avg       0.98      0.98      0.98     16062
+weighted avg       0.98      0.98      0.98     16062
