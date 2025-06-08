@@ -248,7 +248,6 @@ class DESFactory(AbstractSingleton):
         mode_deslib = None
         voting_deslib = None
         metavoter = None
-        metaclassifer = None
         
         # DESLib setup logic
         if voting == 'weighted':

@@ -5,9 +5,10 @@ import os
 import csv
 import sys
 import numpy as np
-from spam_detector.util.debug import Log, Timer
-from spam_detector.vectorizers.vectorizers import SBertEmbedder
-from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
+from spam_detector.util import Log, Timer
+from spam_detector.util.paths import PathUtil
+from spam_detector.vectorizers import SBertEmbedder
+from spam_detector.database import EmbeddingsDatabaseConnection
 csv.field_size_limit(10**7)  # 10 million characters
 
 def load_emails_from_folder(folder_path, label_str):
@@ -108,12 +109,11 @@ def process_emails(email_folder=None, csv_file=None, label=None):
 
 
 # Fixed paths to match the actual directory structure
-HAM_FOLDER = "team15/data/dataset/SpamAssasin/Ham"
-SPAM_FOLDER = "team15/data/dataset/SpamAssasin/Spam"
-ENRON_CSV = "team15/data/dataset/Enron_TREC/combined_data.csv"
+HAM_FOLDER = f"{PathUtil().get_data_path()}/dataset/SpamAssasin/Ham"
+SPAM_FOLDER = f"{PathUtil().get_data_path()}/dataset/SpamAssasin/Spam"
+ENRON_CSV = f"{PathUtil().get_data_path()}/dataset/Enron_TREC/combined_data.csv"
 
 if __name__ == "__main__":
-    current_dir = os.path.dirname(os.path.abspath(__file__))
     
     embeddings_database = EmbeddingsDatabaseConnection()
     embeddings_database.delete_existing_embeddings()

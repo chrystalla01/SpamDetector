@@ -1,9 +1,9 @@
 
 
 import json
-from spam_detector.database.embeddings_db_connection import EmbeddingsDatabaseConnection
-from spam_detector.vectorizers.vectorizers import CountVectorizer
-from spam_detector.util.debug import Log
+from spam_detector.database import EmbeddingsDatabaseConnection
+from spam_detector.vectorizers import CountVectorizer
+from spam_detector.util import Log
 from scipy.sparse import csr_matrix
 
 def batch_vectorize_and_store(batch_size: int = 1000):

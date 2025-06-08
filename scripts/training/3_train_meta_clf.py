@@ -1,15 +1,11 @@
-import sys
 import os
-import psutil
 from sklearn.naive_bayes import MultinomialNB
 
-from spam_detector.des.factory import DESFactory
-from spam_detector.util.paths import PathUtil
-sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
-from lib.deslib.des.meta_des import METADES
-from spam_detector.util.debug import Log
+from spam_detector.des import DESFactory
+from spam_detector.util import PathUtil
+from deslib.des import METADES
+from spam_detector.util import Log
 import cloudpickle as pickle
-from spam_detector.des.email_classifier import load_training_data, load_classifiers
 
 
 if __name__ == "__main__":
