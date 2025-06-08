@@ -126,6 +126,10 @@ class DESFactory(AbstractSingleton):
             X_sbert_normal = [X_sbert[i] for i in normal_indices]
 
             preds_anomaly = self.albert.predict(X_anomaly) if X_anomaly else []
+            
+            # Convert back to numpy arrays so deslib can do its processing correctly
+            X_sbert_normal = np.asarray(X_sbert_normal)
+            
             preds_normal = self.wrapped_ensemble.predict(X_normal, X_sbert=X_sbert_normal) if X_normal else []
 
             # Merge in original order
@@ -159,6 +163,10 @@ class DESFactory(AbstractSingleton):
             X_sbert_normal = [X_sbert[i] for i in normal_indices]
 
             probas_anomaly = self.albert.predict_proba(X_anomaly) if X_anomaly else []
+            
+            # Convert back to numpy arrays so deslib can do its processing correctly
+            X_sbert_normal = np.asarray(X_sbert_normal)
+            
             probas_normal = self.wrapped_ensemble.predict_proba(X_normal, X_sbert=X_sbert_normal) if X_normal else []
 
             # Merge in original order
