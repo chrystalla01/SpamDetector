@@ -68,6 +68,8 @@ and the output among other environment variables/binary locations, it should inc
  ```
  If you intend to use the provided trained models, this is the last step of the setup.
 
+---
+
  ### (Optional) 3. Setup data for training
  In order to simplify training and make it faster overall, we pre-train vectorizers (also necessary as they are used in the DES ensemble) and populate a local database of vectors the models can use during training without re-doing the lenghty vectorization each time.
 
@@ -79,7 +81,6 @@ and the output among other environment variables/binary locations, it should inc
 
 After these setup steps, you should be ready to run classifier training.
 
----
 
 ### (Optional) 4. Run classifier training
 Each classifier uses our automated pipeline to optimize its hyperparameters, gather performance data on the final trained model for quick plotting and saves it to a .pkl file (or other format, as required by model). Each train model instance can then me retrieve from anywhere in the project with `Classifier().load()`.
