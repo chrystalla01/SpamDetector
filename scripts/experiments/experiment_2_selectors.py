@@ -246,29 +246,27 @@ class DESExperiment:
 
 
 if __name__ == "__main__":
-    base_results_dir = "experiments/results_exp2"
+    base_results_dir = "scripts/experiments/results_pt2_exp2"
+    os.makedirs(base_results_dir, exist_ok=True)
+    all_results = []
+    
 
     configs = [
-        # Basic comparison (identical parameters)
+        # Basic comparison
         {'des_method': 'KNORA-E', 'k': 5, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
         {'des_method': 'KNORA-U', 'k': 5, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
         {'des_method': 'KNORA-BI', 'k': 5, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
         {'des_method': 'META-DES', 'k': 5, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
-
         # paramater sensitivity on k values
-        #knora-bi not added because its not that sensitive to k-values
+
         {'des_method': 'KNORA-E', 'k': 3, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
-        {'des_method': 'KNORA-E', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
         {'des_method': 'KNORA-U', 'k': 3, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
-        {'des_method': 'KNORA-U', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
-
+        {'des_method': 'KNORA-BI', 'k': 3, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
         {'des_method': 'META-DES', 'k': 3, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
-        {'des_method': 'META-DES', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
-
-        # evasion robustness check
-        {'des_method': 'META-DES', 'k':5, 'voting':'meta', 'anomaly_detection':True, 'DFP':True, 'threshold':0.15},
-        {'des_method': 'KNORA-E', 'k':7, 'voting':'weighted', 'anomaly_detection':True, 'DFP':False, 'threshold':0.15}
-
+        {'des_method': 'KNORA-E', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
+        {'des_method': 'KNORA-U', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
+        {'des_method': 'KNORA-BI', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False},
+        {'des_method': 'META-DES', 'k': 7, 'voting': 'weighted', 'anomaly_detection': False, 'DFP': False}
     ]
 
     for i, config in enumerate(configs, start=1):
@@ -297,5 +295,8 @@ if __name__ == "__main__":
         )
 
         experiment.print_results(results)
+        all_results.extend(results)
+    
+    experiment._generate_comparison_visualizations(all_results)
 
-    Log().info("All experiments completed successfully!")
+    Log().info("All experiments completed")
