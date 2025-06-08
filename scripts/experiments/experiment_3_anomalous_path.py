@@ -76,9 +76,6 @@ class DESExperimentRQ3:
             mem_used=mem_used
         )
 
-        # generate visualizations
-        self._generate_visualizations(des_name, y_test, y_pred, y_proba)
-
         return metrics
 
     def _calculate_metrics(self, des_name, y_true, y_pred, y_proba, anomaly_indices, elapsed_time=0, cpu_time=0, mem_used=0):
@@ -138,6 +135,14 @@ class DESExperimentRQ3:
     def run_experiment(self, des_method='KNORA-E', k=7, voting='weighted', anomaly_detection=False, anomaly_threshold=0.1, DFP=False, anomaly_fraction=0.05):
         """Run experiment for a single DES method with anomalous data."""
         X_test, X_test_sbert, y_test, anomaly_indices = self.load_test_data_with_anomalies(anomaly_fraction=anomaly_fraction)
+
+        # --- LIMIT THE NUMBER OF FEATURES FOR ALL CLASSIFIERS ---
+        max_features = 50  # Try 50, as 100 may still be too high for numexpr
+        if hasattr(X_test, 'iloc'):
+            X_test = X_test.iloc[:, :max_features]
+        elif hasattr(X_test, 'shape') and len(X_test.shape) == 2:
+            X_test = X_test[:, :max_features]
+        # --------------------------------------------------------
 
         des_methods = {
             'KNORA-E': self.factory.KNORA_E,
