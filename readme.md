@@ -110,5 +110,6 @@ To use the metavoter ('meta' setting when choosing mode), they first have to be 
 
 # Attributions
 - This project heavily relies on our own modified version of the [DESLib](https://github.com/scikit-learn-contrib/DESlib) library for implementations of the SOTA DES ensembles.
-- Spam Assasin spam/ham email dataset :
-- Enron TREC spam/ham email dataset : 
+- Dataset : SpamAssassin Public Corpus. (n.d.). Retrieved from https://spamassassin.apache.org/old/
+- Dataset : Klimt, B., & Yang, Y.. The Enron Corpus: a new dataset for email classification research. https://www.cs.cmu.edu/~enron/
+- Dataset : TREC 2007 Spam Track. (n.d.). Retrieved from https://trec.nist.gov/data/spam.html
