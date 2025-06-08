@@ -108,19 +108,16 @@ del y_pred2
 del y_pred3
 gc.collect()
 
-# Bar chart plotting
-
 import matplotlib.pyplot as plt
 import numpy as np
 
 voting_systems = ['Majority', 'Weighted', 'Meta']
 ensembles = ['KNORA-BI', 'KNORA-E', 'KNORA-U', 'META-DES']
 
-# Accuracy values → shape: 3 voting systems x 4 ensembles
 accuracy = [
-    [acc_knorabi_majority, acc_knorae_majority, acc_knorau_majority, acc_metades_majority],  # Majority voting
-    [acc_knorabi_weighted, acc_knorae_weighted, acc_knorau_weighted, acc_metades_weighted],  # Weighted voting
-    [acc_knorabi_meta, acc_knorae_meta, acc_knorau_meta, acc_metades_meta],  # Meta Voting
+    [acc_knorabi_majority, acc_knorae_majority, acc_knorau_majority, acc_metades_majority],
+    [acc_knorabi_weighted, acc_knorae_weighted, acc_knorau_weighted, acc_metades_weighted],
+    [acc_knorabi_meta, acc_knorae_meta, acc_knorau_meta, acc_metades_meta],
 ]
 
 n_voting = len(voting_systems)
@@ -130,21 +127,29 @@ bar_width = 0.2
 x = np.arange(n_voting)
 fig, ax = plt.subplots(figsize=(10, 6))
 
+colors = ['#6a994e', '#0a9396', '#ee9b00', '#9b2226']
+
 for i in range(n_ensembles):
-    ax.bar(x + i * bar_width, 
-           [accuracy[j][i] for j in range(n_voting)], 
-           width=bar_width, 
-           label=ensembles[i])
+    bars = ax.bar(x + i * bar_width, 
+                  [accuracy[j][i] for j in range(n_voting)], 
+                  width=bar_width, 
+                  label=ensembles[i], 
+                  color=colors[i])
+
+    # Accuracy Labels
+    for bar in bars:
+        height = bar.get_height()
+        ax.text(bar.get_x() + bar.get_width() / 2, height + 0.001,
+                f'{height:.3f}', ha='center', va='bottom', fontsize=10)
 
 ax.set_xlabel('Voting System', fontsize=12)
 ax.set_ylabel('Accuracy', fontsize=12)
 ax.set_title('Comparison of Voting Systems Across Ensembles', fontsize=14)
 ax.set_xticks(x + bar_width * (n_ensembles - 1) / 2)
 ax.set_xticklabels(voting_systems)
-ax.legend()
+ax.set_ylim([0.85, 1.0]) 
 ax.grid(axis='y', linestyle='--', alpha=0.7)
+ax.legend()
+
 plt.tight_layout()
 plt.show()
-
-
-
