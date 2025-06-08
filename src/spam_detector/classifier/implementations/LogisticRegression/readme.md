@@ -1,0 +1,1 @@
+(GridSearchCVPipeline) | Final test score: 0.9462472957230821 with params : {'C': 40.32404491943763, 'max_iter': 4000, 'penalty': 'l1', 'random_state': 99, 'solver': 'liblinear'}

@@ -1,0 +1,39 @@
+.idea
+.mypy_cache
+.vscode
+*__pycache__
+*.log
+data/dataset/embeddings.sqlite3
+.DS_Store
+__pycache__/
+
+# Add Python cache files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+*.so
+*.egg-info/
+dist/
+build/
+
+# Virtual environment
+env/
+venv/
+ENV/
+
+# IDE specific files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Data files
+#*.sqlite3
+
+# FAISS indices
+faiss_indices/
+
+# plots/tables
+data/plots/

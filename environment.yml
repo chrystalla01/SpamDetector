@@ -1,0 +1,33 @@
+name: spam_detector
+channels:
+  - defaults
+  - conda-forge
+  - pytorch
+  - https://repo.anaconda.com/pkgs/main
+  - https://repo.anaconda.com/pkgs/r
+dependencies:
+  - python=3.11.11
+  - numpy
+  - pytorch-cpu
+  - cloudpickle # Pickle with more object support and fixed classpaths for __main__
+  - torchvision
+  - scipy
+  - gdown
+  - scikit-optimize
+  - scikit-learn=1.5.1
+  - pytest
+  - loguru # Logging
+  - sentencepiece
+  - pip
+  - psutil
+  - lightgbm
+  - pip:
+      - sentence-transformers
+      - transformers
+      - tf-keras
+      - faiss-cpu
+      - vectors
+      - skope-rules
+      - imodels # For rulefit rulebased model
+      - xgboost==3.0.2
+      - keras_preprocessing

@@ -1,0 +1,2 @@
+data/dataset/Enron_TREC/combined_data.csv filter=lfs diff=lfs merge=lfs -text
+data/dataset/Enron_TREC filter=lfs diff=lfs merge=lfs -text
