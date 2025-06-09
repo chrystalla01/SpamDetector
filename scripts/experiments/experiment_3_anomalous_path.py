@@ -176,6 +176,16 @@ class DESExperimentRQ3:
         print("Note: FPR = False Positive Rate, FNR = False Negative Rate, Anom FNR = False Negative Rate on detected anomalies\n")
         print(f"Results and visualizations saved to: {os.path.abspath(self.output_dir)}")
 
+        # --- Save results to metrics.txt---
+        results_file = os.path.join(self.output_dir, "metrics.txt")
+        with open(results_file, "w") as f:
+            for res in results:
+                f.write(f"{res['algorithm']:<15} {res['accuracy']:.4f}    {res['f1_score']:.4f}    "
+                        f"{res['roc_auc']:.4f}    {res['precision']:.4f}    {res['recall']:.4f}    "
+                        f"{res['false_positive_rate']:.4f}    {res['false_negative_rate']:.4f}    "
+                        f"{res['anomaly_false_negative_rate'] if res['anomaly_false_negative_rate'] is not None else 'NA':<10} "
+                        f"{res['elapsed_time_sec']:.2f}    {res['cpu_time_sec']:.2f}    {res['mem_used_mb']:.2f}\n")
+
 if __name__ == "__main__":
     base_results_dir = "experiments/results_exp3"
 
