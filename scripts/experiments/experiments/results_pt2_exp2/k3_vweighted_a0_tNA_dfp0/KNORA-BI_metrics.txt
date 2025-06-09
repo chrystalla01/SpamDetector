@@ -1,0 +1,18 @@
+Algorithm: KNORA-BI
+Accuracy: 0.9819
+Precision: 0.9840
+Recall: 0.9809
+F1 Score: 0.9824
+ROC AUC: 0.9976
+False Positive Rate: 0.0169
+False Negative Rate: 0.0191
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.98      0.98      0.98      7804
+           1       0.98      0.98      0.98      8258
+
+    accuracy                           0.98     16062
+   macro avg       0.98      0.98      0.98     16062
+weighted avg       0.98      0.98      0.98     16062

@@ -1,0 +1,18 @@
+Algorithm: META-DES
+Accuracy: 0.9860
+Precision: 0.9854
+Recall: 0.9874
+F1 Score: 0.9864
+ROC AUC: 0.9973
+False Positive Rate: 0.0155
+False Negative Rate: 0.0126
+
+Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.99      0.98      0.99      7804
+           1       0.99      0.99      0.99      8258
+
+    accuracy                           0.99     16062
+   macro avg       0.99      0.99      0.99     16062
+weighted avg       0.99      0.99      0.99     16062

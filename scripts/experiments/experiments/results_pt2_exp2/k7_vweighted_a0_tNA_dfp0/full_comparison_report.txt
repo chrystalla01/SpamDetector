@@ -1,0 +1,75 @@
+DES Algorithm Comparison Report
+==================================================
+
+Algorithm: KNORA-E
+Accuracy: 0.9831
+F1 Score: 0.9835
+ROC AUC: 0.9960
+False Negative Rate: 0.0177
+--------------------------------------------------
+Algorithm: KNORA-U
+Accuracy: 0.9790
+F1 Score: 0.9795
+ROC AUC: 0.9970
+False Negative Rate: 0.0202
+--------------------------------------------------
+Algorithm: KNORA-BI
+Accuracy: 0.9828
+F1 Score: 0.9833
+ROC AUC: 0.9969
+False Negative Rate: 0.0186
+--------------------------------------------------
+Algorithm: META-DES
+Accuracy: 0.9866
+F1 Score: 0.9869
+ROC AUC: 0.9974
+False Negative Rate: 0.0121
+--------------------------------------------------
+Algorithm: KNORA-E
+Accuracy: 0.9823
+F1 Score: 0.9828
+ROC AUC: 0.9976
+False Negative Rate: 0.0189
+--------------------------------------------------
+Algorithm: KNORA-U
+Accuracy: 0.9802
+F1 Score: 0.9807
+ROC AUC: 0.9978
+False Negative Rate: 0.0191
+--------------------------------------------------
+Algorithm: KNORA-BI
+Accuracy: 0.9819
+F1 Score: 0.9824
+ROC AUC: 0.9976
+False Negative Rate: 0.0191
+--------------------------------------------------
+Algorithm: META-DES
+Accuracy: 0.9860
+F1 Score: 0.9864
+ROC AUC: 0.9973
+False Negative Rate: 0.0126
+--------------------------------------------------
+Algorithm: KNORA-E
+Accuracy: 0.9831
+F1 Score: 0.9836
+ROC AUC: 0.9945
+False Negative Rate: 0.0174
+--------------------------------------------------
+Algorithm: KNORA-U
+Accuracy: 0.9784
+F1 Score: 0.9790
+ROC AUC: 0.9954
+False Negative Rate: 0.0208
+--------------------------------------------------
+Algorithm: KNORA-BI
+Accuracy: 0.9833
+F1 Score: 0.9837
+ROC AUC: 0.9949
+False Negative Rate: 0.0179
+--------------------------------------------------
+Algorithm: META-DES
+Accuracy: 0.9864
+F1 Score: 0.9868
+ROC AUC: 0.9974
+False Negative Rate: 0.0125
+--------------------------------------------------
