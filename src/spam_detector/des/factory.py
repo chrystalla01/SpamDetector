@@ -8,11 +8,11 @@ from typing import Any, Dict, List, Literal, Type
 import cloudpickle
 import faiss
 import numpy as np
-from spam_detector.classifier.base import AbstractClassifier
-from spam_detector.database.data_split_database_connection import DataSplitDatabaseConnection
-from spam_detector.des.anomaly_detector import AnomalyDetector
-from spam_detector.common.abstract_singleton import AbstractSingleton
-from spam_detector.vectorizers.vectorizers import SBertEmbedder
+from spam_detector.classifier import AbstractClassifier
+from spam_detector.database import DataSplitDatabaseConnection
+from spam_detector.des import AnomalyDetector
+from spam_detector.common import AbstractSingleton
+from spam_detector.vectorizers import SBertEmbedder
 
 #sys.path.append(os.path.join(os.path.dirname(__file__), '../../lib'))
 
@@ -51,13 +51,6 @@ from spam_detector.util import Timer
 class DESFactory(AbstractSingleton):
     
     def _init_hook(self, *args: Any, **kwargs: Any) -> None:
-        
-        #self.FAISS_INDICES = {
-        #    'e_2': '1WgTfKr_dMakXPIuXxNle4BGGrsnZ5vqz',
-        #    'brute_2': '19zuPp1ymwqF8NcdhDBCqv9c8LnXuxuQ6',
-        #    'metades_5': '12yzlwoZcs9t8nstMWKF24Izw54x2MVBU',
-        #    'bi_3': '1jQpvE8ZPX7cdZMr5EZ93cx8u7lmB3Ie2'
-        #}
         
         # Placeholder init
         self._classifier_pool : None | List[AbstractClassifier] = None
