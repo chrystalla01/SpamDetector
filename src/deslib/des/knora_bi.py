@@ -30,7 +30,7 @@ class KNORABI(BaseDES):
         self.class_min = class_min
 
     def estimate_competence(self, competence_region, distances=None, predictions=None):
-        # Detect minority class if not set
+       
         if self.class_min is None:
             unique, counts = np.unique(self.DSEL_target_, return_counts=True)
             self.class_min = unique[np.argmin(counts)]
@@ -42,22 +42,22 @@ class KNORABI(BaseDES):
         for i in range(n_samples):
             region = competence_region[i]
             region_labels = self.DSEL_target_[region]
-            # Build the largest region from closest outward, protecting minority class
+            
             mask = np.ones(n_neighbors, dtype=bool)
             min_count = np.sum(region_labels == self.class_min)
             for j in range(n_neighbors-1, -1, -1):
-                # If removing this neighbor would violate minority protection, stop
+                
                 if (region_labels[j] == self.class_min) and (min_count <= 1):
                     break
-                # Otherwise, remove the farthest neighbor
+                
                 mask[j] = False
                 if region_labels[j] == self.class_min:
                     min_count -= 1
-                # Check if any classifier is perfect on the current region
+                
                 correct = self.DSEL_processed_[region[mask], :]
                 if np.any(np.all(correct, axis=0)):
                     break
-            # Now, compute competence as in KNORA-E
+           
             correct = self.DSEL_processed_[region[mask], :]
             competences[i] = np.sum(correct, axis=0)
 
@@ -77,5 +77,5 @@ def test_estimate_competence_batch(example_estimate_competence, create_pool_clas
     knora_bi_test.fit(X, y)
 
     competences = knora_bi_test.estimate_competence(neighbors, distances=distances)
-    print("KNORABI competences:\n", competences)  # <--- Add this line
-    # assert np.allclose(competences, expected)  # Temporarily comment this out
+    print("KNORABI competences:\n", competences)
+    
