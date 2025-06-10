@@ -24,28 +24,25 @@ class DESExperimentRQ3:
 
     def load_test_data_with_anomalies(self, anomaly_threshold=0.1, anomaly_fraction=None):
         """
-        Load test data and flag which samples are anomalous using the factory.py's anomaly detector.
+        Load test data and flag which samples use factory.py's anomaly detector.
         """
         Log().info("Loading test data and detecting anomalies using factory.py anomaly detector...")
         db = DataSplitDatabaseConnection()
         X_test, y_test = db.get_global_test_strings_labels()
         X_test_sbert, _ = db.get_global_test_vectors_labels()
 
-        # Get the anomaly detector from the factory and set the threshold
         anomaly_detector = self.factory._get_anomaly_detector()
         anomaly_detector.distance_threshold = anomaly_threshold
 
-        # Use the anomaly detector to flag anomalies in the test set
         is_anomaly_flags = [anomaly_detector.is_anomaly(x_sbert) for x_sbert in X_test_sbert]
         anomaly_indices = [i for i, flag in enumerate(is_anomaly_flags) if flag]
 
         return X_test, X_test_sbert, y_test, anomaly_indices
 
     def evaluate_des(self, des_name, des_method, X_test, X_test_sbert, y_test, anomaly_indices):
-        """Evaluate a DES method and report metrics, including on anomalies and computational overhead."""
+        """Evaluate a DES method and report metrics, including on performance and computational overhead."""
         Log().info(f"Evaluating {des_name}...")
 
-        # Start measuring time and memory
         process = psutil.Process(os.getpid())
         mem_before = process.memory_info().rss / (1024 * 1024)  # in MB
         cpu_times_before = process.cpu_times()
@@ -60,6 +57,7 @@ class DESExperimentRQ3:
             y_proba = des_method.predict_proba(X_test)
         self.timer.stop()
 
+        #count wall time & CPU time
         wall_time_end = time.perf_counter()
         mem_after = process.memory_info().rss / (1024 * 1024)  # in MB
         cpu_times_after = process.cpu_times()
@@ -79,7 +77,7 @@ class DESExperimentRQ3:
         return metrics
 
     def _calculate_metrics(self, des_name, y_true, y_pred, y_proba, anomaly_indices, elapsed_time=0, cpu_time=0, mem_used=0):
-        """Calculate all evaluation metrics, including for anomalies and computational overhead."""
+        """Calculate all evaluation metrics, including for performance and computational overhead."""
         accuracy = accuracy_score(y_true, y_pred)
         precision = precision_score(y_true, y_pred)
         recall = recall_score(y_true, y_pred)
@@ -94,7 +92,6 @@ class DESExperimentRQ3:
         fpr = fp / (fp + tn)
         fnr = fn / (fn + tp)
 
-        # Metrics for anomalous samples only
         anomaly_mask = np.zeros(len(y_true), dtype=bool)
         for idx in anomaly_indices:
             anomaly_mask[idx] = True
@@ -136,13 +133,11 @@ class DESExperimentRQ3:
         """Run experiment for a single DES method with anomalous data."""
         X_test, X_test_sbert, y_test, anomaly_indices = self.load_test_data_with_anomalies(anomaly_fraction=anomaly_fraction)
 
-        # --- LIMIT THE NUMBER OF FEATURES FOR ALL CLASSIFIERS ---
-        max_features = 50  # Try 50, as 100 may still be too high for numexpr
+        max_features = 50
         if hasattr(X_test, 'iloc'):
             X_test = X_test.iloc[:, :max_features]
         elif hasattr(X_test, 'shape') and len(X_test.shape) == 2:
             X_test = X_test[:, :max_features]
-        # --------------------------------------------------------
 
         des_methods = {
             'KNORA-E': self.factory.KNORA_E,
