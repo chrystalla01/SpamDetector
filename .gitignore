@@ -37,4 +37,4 @@ ENV/
 faiss_indices/
 
 # plots/tables
-data/plots/
+data/plots/-e "*.pkl\n*.sqlite\n*.sqlite3\ndata/\n**/data/\n" 
